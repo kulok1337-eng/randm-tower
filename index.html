@@ -1141,10 +1141,10 @@ body.night .boost-title { color: #e9f2f8; }
       <ol id="boardList" class="board-list"></ol>
 
       <div class="boost-box">
-        <div class="boost-title">⚡ Буст рейтинга <span class="boost-left">осталось <b id="boostLeft">30</b> за неделю</span></div>
-        <button id="boostBtn0" class="btn btn-ghost boost-btn">+3 этажа — 2500 ◆</button>
-        <button id="boostBtn1" class="btn btn-ghost boost-btn">+7 этажей — 5500 ◆</button>
-        <button id="boostBtn2" class="btn btn-ghost boost-btn">+15 этажей — 11000 ◆</button>
+        <div class="boost-title">⚡ Буст рейтинга <span class="boost-left">осталось <b id="boostLeft">150</b> за неделю</span></div>
+        <button id="boostBtn0" class="btn btn-ghost boost-btn">+10 этажей — 200 ◆</button>
+        <button id="boostBtn1" class="btn btn-ghost boost-btn">+50 этажей — 800 ◆</button>
+        <button id="boostBtn2" class="btn btn-ghost boost-btn">+150 этажей — 2000 ◆</button>
       </div>
 
       <button id="btnBoardBack" class="btn btn-primary">НАЗАД</button>
@@ -1335,7 +1335,7 @@ body.night .boost-title { color: #e9f2f8; }
       bonus: 4,
       name: 'Мятный Рик',
       desc: 'Освежает и слегка холодит. Пахнет жвачкой.',
-      price: 200,
+      price: 250,
       img: 'mint.png?v=3',
       palette: { body: '#4fbfa8', body2: '#1f6b5c', accent: '#c9fff1', led: '#f0fffa' }
     },
@@ -1344,7 +1344,7 @@ body.night .boost-title { color: #e9f2f8; }
       bonus: 8,
       name: 'Крио-Рик',
       desc: 'Закалён в жидком азоте. Хрустит.',
-      price: 450,
+      price: 570,
       img: 'ice.png?v=3',
       palette: { body: '#6fc3ef', body2: '#2a6ea8', accent: '#d8f3ff', led: '#f0fbff' }
     },
@@ -1353,7 +1353,7 @@ body.night .boost-title { color: #e9f2f8; }
       bonus: 14,
       name: 'Жгучий Рик',
       desc: 'Перец в нём проснулся. Дышит огнём.',
-      price: 825,
+      price: 1030,
       img: 'chili.png?v=3',
       palette: { body: '#e8553c', body2: '#7d1a12', accent: '#ffb08f', led: '#fff0e6' }
     },
@@ -1362,7 +1362,7 @@ body.night .boost-title { color: #e9f2f8; }
       bonus: 22,
       name: 'Золотой Рик',
       desc: 'Корона из лабораторного золота.',
-      price: 1700,
+      price: 2125,
       img: 'gold.png?v=3',
       palette: { body: '#f7d45c', body2: '#a9771a', accent: '#fff4c2', led: '#fffdf0' }
     },
@@ -1371,7 +1371,7 @@ body.night .boost-title { color: #e9f2f8; }
       bonus: 36,
       name: 'Космо-Рик',
       desc: 'Шлем, звёзды и немного космической пыли.',
-      price: 2650,
+      price: 3310,
       img: 'cosmic.png?v=3',
       palette: { body: '#8b6de0', body2: '#2a1858', accent: '#cbb8ff', led: '#f4f0ff' }
     },
@@ -1380,7 +1380,7 @@ body.night .boost-title { color: #e9f2f8; }
       bonus: 48,
       name: 'Робо-Рик',
       desc: 'Собран из запчастей портала. Антенна ловит C-137.',
-      price: 3400,
+      price: 4250,
       img: 'robot.png?v=3',
       palette: { body: '#b9c3cc', body2: '#5b6770', accent: '#e8f1f5', led: '#ffffff' }
     },
@@ -1389,7 +1389,7 @@ body.night .boost-title { color: #e9f2f8; }
       bonus: 80,
       name: 'Магматический Рик',
       desc: 'Лава вместо сока. Трогать не советуем.',
-      price: 4500,
+      price: 5625,
       img: 'magma.png?v=3',
       palette: { body: '#4a3a36', body2: '#1d1512', accent: '#ff7a1a', led: '#ffe3b0' }
     },
@@ -1398,7 +1398,7 @@ body.night .boost-title { color: #e9f2f8; }
       bonus: 90,
       name: 'Богатый Рик',
       desc: 'Цилиндр, сигара и купюры вместо кожи.',
-      price: 5600,
+      price: 7000,
       img: 'rich.png?v=3',
       palette: { body: '#5aa84a', body2: '#245c1e', accent: '#ffd85c', led: '#fff6cf' }
     }
@@ -3418,9 +3418,9 @@ body.night .boost-title { color: #e9f2f8; }
      ========================================================================== */
   var BOOST_MAX = 30;
   var BOOST_PACKS = [
-    { add: 3, cost: 2500 },
-    { add: 7, cost: 5500 },
-    { add: 15, cost: 11000 }
+    { add: 3, cost: 4500 },
+    { add: 7, cost: 10000 },
+    { add: 15, cost: 15000 }
   ];
 
   function weekKey() {
@@ -3700,15 +3700,15 @@ body.night .boost-title { color: #e9f2f8; }
      ========================================================================== */
   var ACH_DEFS = [
     { id: 'floor1', title: 'Первый этаж', reward: 50, need: 1, titleName: 'Новичок', get: function () { return profile.stats.floors; } },
-    { id: 'best10', title: '10 этажей за игру', reward: 100, need: 10, titleName: 'Строитель', get: function () { return profile.best; } },
-    { id: 'best30', title: '30 этажей за игру', reward: 250, need: 30, titleName: 'Башенный', get: function () { return profile.best; } },
-    { id: 'best50', title: '50 этажей за игру', reward: 500, need: 50, titleName: 'Небоскрёб', get: function () { return profile.best; } },
-    { id: 'perf100', title: '100 идеальных', reward: 300, need: 100, titleName: 'Снайпер', get: function () { return profile.stats.perfects; } },
-    { id: 'floors500', title: '500 этажей всего', reward: 600, need: 500, titleName: 'Архитектор', get: function () { return profile.stats.floors; } },
+    { id: 'best10', title: '15 этажей за игру', reward: 150, need: 15, titleName: 'Строитель', get: function () { return profile.best; } },
+    { id: 'best30', title: '50 этажей за игру', reward: 350, need: 50, titleName: 'Башенный', get: function () { return profile.best; } },
+    { id: 'best50', title: '80 этажей за игру', reward: 700, need: 80, titleName: 'Небоскрёб', get: function () { return profile.best; } },
+    { id: 'perf100', title: '50 идеальных', reward: 450, need: 50, titleName: 'Снайпер', get: function () { return profile.stats.perfects; } },
+    { id: 'floors500', title: '1000 этажей всего', reward: 900, need: 1000, titleName: 'Архитектор', get: function () { return profile.stats.floors; } },
     { id: 'skins5', title: '5 скинов', reward: 500, need: 5, titleName: 'Коллекционер', get: function () { return ownedSkinsCount(); } },
     { id: 'skins9', title: 'Все 9 скинов', reward: 1500, need: 9, titleName: 'Легенда C-137', get: function () { return ownedSkinsCount(); } },
-    { id: 'banker', title: 'Собрать банку 10 раз', reward: 400, need: 10, titleName: 'Банкир', get: function () { return profile.stats.claimed || 0; } },
-    { id: 'friend', title: 'Пригласить друга', reward: 150, need: 1, titleName: 'Зазывала', get: function () { return referral.count || 0; } }
+    { id: 'banker', title: 'Собрать банку 25 раз', reward: 600, need: 25, titleName: 'Банкир', get: function () { return profile.stats.claimed || 0; } },
+    { id: 'friend', title: 'Пригласить 3 друзей', reward: 250, need: 3, titleName: 'Зазывала', get: function () { return referral.count || 0; } }
   ];
 
   function ownedSkinsCount() {
