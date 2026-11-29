@@ -1006,6 +1006,29 @@ body.night .hud-score-label { color: #e3eff8 !important; text-shadow: 0 2px 0 rg
 .title-btn { margin-top: 6px; font-size: 13px; }
 body.night .title-strip { color: #a9c0d0; }
 body.night .board-title { background: rgba(224, 163, 60, 0.25); color: #ffd98a; border-color: rgba(255, 217, 138, 0.5); }
+/* ============================================================
+   Буст рейтинга
+   ============================================================ */
+.boost-box {
+  border: 3px dashed rgba(23, 48, 63, 0.35);
+  border-radius: 14px;
+  padding: 10px 10px 6px;
+  margin: 4px 0 14px;
+}
+.boost-title {
+  font-weight: 900;
+  font-size: 13px;
+  margin-bottom: 8px;
+  color: var(--text);
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.boost-left { font-weight: 700; font-size: 11px; color: var(--text-dim); }
+.boost-btn { width: 100%; margin-bottom: 6px; font-size: 14px; padding: 10px; }
+body.night .boost-box { border-color: rgba(200, 220, 235, 0.25); }
+body.night .boost-title { color: #e9f2f8; }
 </style>
 </head>
 <body>
@@ -1116,6 +1139,13 @@ body.night .board-title { background: rgba(224, 163, 60, 0.25); color: #ffd98a; 
       <p class="board-note" id="boardNote">Локальный рейтинг этого устройства.</p>
 
       <ol id="boardList" class="board-list"></ol>
+
+      <div class="boost-box">
+        <div class="boost-title">⚡ Буст рейтинга <span class="boost-left">осталось <b id="boostLeft">30</b> за неделю</span></div>
+        <button id="boostBtn0" class="btn btn-ghost boost-btn">+3 этажа — 2500 ◆</button>
+        <button id="boostBtn1" class="btn btn-ghost boost-btn">+7 этажей — 5500 ◆</button>
+        <button id="boostBtn2" class="btn btn-ghost boost-btn">+15 этажей — 11000 ◆</button>
+      </div>
 
       <button id="btnBoardBack" class="btn btn-primary">НАЗАД</button>
     </div>
@@ -1305,7 +1335,7 @@ body.night .board-title { background: rgba(224, 163, 60, 0.25); color: #ffd98a; 
       bonus: 4,
       name: 'Мятный Рик',
       desc: 'Освежает и слегка холодит. Пахнет жвачкой.',
-      price: 150,
+      price: 200,
       img: 'mint.png?v=3',
       palette: { body: '#4fbfa8', body2: '#1f6b5c', accent: '#c9fff1', led: '#f0fffa' }
     },
@@ -1314,7 +1344,7 @@ body.night .board-title { background: rgba(224, 163, 60, 0.25); color: #ffd98a; 
       bonus: 8,
       name: 'Крио-Рик',
       desc: 'Закалён в жидком азоте. Хрустит.',
-      price: 360,
+      price: 450,
       img: 'ice.png?v=3',
       palette: { body: '#6fc3ef', body2: '#2a6ea8', accent: '#d8f3ff', led: '#f0fbff' }
     },
@@ -1323,7 +1353,7 @@ body.night .board-title { background: rgba(224, 163, 60, 0.25); color: #ffd98a; 
       bonus: 14,
       name: 'Жгучий Рик',
       desc: 'Перец в нём проснулся. Дышит огнём.',
-      price: 660,
+      price: 825,
       img: 'chili.png?v=3',
       palette: { body: '#e8553c', body2: '#7d1a12', accent: '#ffb08f', led: '#fff0e6' }
     },
@@ -1332,7 +1362,7 @@ body.night .board-title { background: rgba(224, 163, 60, 0.25); color: #ffd98a; 
       bonus: 22,
       name: 'Золотой Рик',
       desc: 'Корона из лабораторного золота.',
-      price: 1350,
+      price: 1700,
       img: 'gold.png?v=3',
       palette: { body: '#f7d45c', body2: '#a9771a', accent: '#fff4c2', led: '#fffdf0' }
     },
@@ -1341,7 +1371,7 @@ body.night .board-title { background: rgba(224, 163, 60, 0.25); color: #ffd98a; 
       bonus: 36,
       name: 'Космо-Рик',
       desc: 'Шлем, звёзды и немного космической пыли.',
-      price: 2100,
+      price: 2650,
       img: 'cosmic.png?v=3',
       palette: { body: '#8b6de0', body2: '#2a1858', accent: '#cbb8ff', led: '#f4f0ff' }
     },
@@ -1350,7 +1380,7 @@ body.night .board-title { background: rgba(224, 163, 60, 0.25); color: #ffd98a; 
       bonus: 48,
       name: 'Робо-Рик',
       desc: 'Собран из запчастей портала. Антенна ловит C-137.',
-      price: 2700,
+      price: 3400,
       img: 'robot.png?v=3',
       palette: { body: '#b9c3cc', body2: '#5b6770', accent: '#e8f1f5', led: '#ffffff' }
     },
@@ -1359,7 +1389,7 @@ body.night .board-title { background: rgba(224, 163, 60, 0.25); color: #ffd98a; 
       bonus: 80,
       name: 'Магматический Рик',
       desc: 'Лава вместо сока. Трогать не советуем.',
-      price: 3600,
+      price: 4500,
       img: 'magma.png?v=3',
       palette: { body: '#4a3a36', body2: '#1d1512', accent: '#ff7a1a', led: '#ffe3b0' }
     },
@@ -1368,7 +1398,7 @@ body.night .board-title { background: rgba(224, 163, 60, 0.25); color: #ffd98a; 
       bonus: 90,
       name: 'Богатый Рик',
       desc: 'Цилиндр, сигара и купюры вместо кожи.',
-      price: 4500,
+      price: 5600,
       img: 'rich.png?v=3',
       palette: { body: '#5aa84a', body2: '#245c1e', accent: '#ffd85c', led: '#fff6cf' }
     }
@@ -1569,7 +1599,9 @@ body.night .board-title { background: rgba(224, 163, 60, 0.25); color: #ffd98a; 
     ach: 'dragtower.ach',
     stats: 'dragtower.stats',
     titles: 'dragtower.titles',
-    title: 'dragtower.title'
+    title: 'dragtower.title',
+    boost: 'dragtower.boost',
+    boostWeek: 'dragtower.boostWeek'
   };
 
   function loadNum(key, fallback) {
@@ -1620,6 +1652,10 @@ body.night .board-title { background: rgba(224, 163, 60, 0.25); color: #ffd98a; 
     titles: loadJSON(STORE_KEYS.titles, null) || [],
     title: (function () {
       try { return window.localStorage.getItem(STORE_KEYS.title) || ''; } catch (e) { return ''; }
+    })(),
+    boost: loadNum(STORE_KEYS.boost, 0),
+    boostWeek: (function () {
+      try { return window.localStorage.getItem(STORE_KEYS.boostWeek) || ''; } catch (e) { return ''; }
     })(),
     stats: loadJSON(STORE_KEYS.stats, null) || { floors: 0, perfects: 0, runs: 0, claimed: 0 }
   };
@@ -1798,7 +1834,7 @@ body.night .board-title { background: rgba(224, 163, 60, 0.25); color: #ffd98a; 
   };
 
   // Записываем результат в локальный рейтинг (одна строка на игрока — лучший счёт)
-  function recordLocalScore(score) {
+  function recordLocalScore(score, boosted) {
     var rows = leaderboard.rows.slice();
     var key = tgUser.id || 'local';
     var found = null;
@@ -1809,8 +1845,9 @@ body.night .board-title { background: rgba(224, 163, 60, 0.25); color: #ffd98a; 
       if (score > found.score) { found.score = score; found.date = Date.now(); }
       found.name = tgUser.name; // имя могло поменяться
       found.title = profile.title || '';
+      found.boosted = !!boosted;
     } else {
-      rows.push({ id: key, name: tgUser.name, score: score, title: profile.title || '', date: Date.now() });
+      rows.push({ id: key, name: tgUser.name, score: score, title: profile.title || '', boosted: !!boosted, date: Date.now() });
     }
     rows.sort(function (a, b) { return b.score - a.score; });
     rows = rows.slice(0, 50);
@@ -1819,7 +1856,7 @@ body.night .board-title { background: rgba(224, 163, 60, 0.25); color: #ffd98a; 
   }
 
   // Отправка результата на общий сервер (если он настроен)
-  function submitRemoteScore(score) {
+  function submitRemoteScore(score, boosted) {
     if (!LEADERBOARD_API) return;
     try {
       fetch(LEADERBOARD_API + '/score', {
@@ -1829,7 +1866,8 @@ body.night .board-title { background: rgba(224, 163, 60, 0.25); color: #ffd98a; 
           // initData нужен серверу, чтобы проверить подпись Telegram
           initData: tg ? tg.initData : '',
           score: score,
-          title: profile.title || ''
+          title: profile.title || '',
+          boosted: !!boosted
         })
       })['catch'](function () { /* сеть недоступна — не мешаем игре */ });
     } catch (e) { /* ignore */ }
@@ -3006,8 +3044,11 @@ body.night .board-title { background: rgba(224, 163, 60, 0.25); color: #ffd98a; 
     profile.gems += game.gems;
     save(STORE_KEYS.gems, profile.gems);
 
-    recordLocalScore(game.score);
-    submitRemoteScore(game.score);
+    ensureBoostWeek();
+    var boardScore = game.score + profile.boost;
+    recordLocalScore(boardScore, profile.boost > 0);
+    submitRemoteScore(boardScore, profile.boost > 0);
+    renderBoost();
     // Засчитываем приглашение только после реально сыгранной партии —
     // так мёртвые переходы по ссылке не приносят бонус
     reportReferral();
@@ -3243,6 +3284,10 @@ body.night .board-title { background: rgba(224, 163, 60, 0.25); color: #ffd98a; 
     btnAchBack: document.getElementById('btnAchBack'),
     achList: document.getElementById('achList'),
     titleStrip: document.getElementById('titleStrip'),
+    boostLeft: document.getElementById('boostLeft'),
+    boostBtn0: document.getElementById('boostBtn0'),
+    boostBtn1: document.getElementById('boostBtn1'),
+    boostBtn2: document.getElementById('boostBtn2'),
     jarRateOne: document.getElementById('jarRateOne'),
     jarCapH: document.getElementById('jarCapH'),
     jarRateLvl: document.getElementById('jarRateLvl'),
@@ -3366,6 +3411,70 @@ body.night .board-title { background: rgba(224, 163, 60, 0.25); color: #ffd98a; 
     renderDaily();
     renderTitleStrip();
     showScreen(el.screenStart);
+  }
+
+  /* ==========================================================================
+     БУСТ РЕЙТИНГА (за кристаллы)
+     ========================================================================== */
+  var BOOST_MAX = 30;
+  var BOOST_PACKS = [
+    { add: 3, cost: 2500 },
+    { add: 7, cost: 5500 },
+    { add: 15, cost: 11000 }
+  ];
+
+  function weekKey() {
+    var d = new Date();
+    var t0 = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+    var day = (t0.getUTCDay() + 6) % 7;
+    t0.setUTCDate(t0.getUTCDate() - day + 3);
+    var first = new Date(Date.UTC(t0.getUTCFullYear(), 0, 4));
+    var week = 1 + Math.round(((t0 - first) / 86400000 - 3 + ((first.getUTCDay() + 6) % 7)) / 7);
+    return t0.getUTCFullYear() + '-W' + week;
+  }
+
+  function ensureBoostWeek() {
+    var wk = weekKey();
+    if (profile.boostWeek !== wk) {
+      profile.boostWeek = wk;
+      profile.boost = 0;
+      save(STORE_KEYS.boostWeek, wk);
+      save(STORE_KEYS.boost, 0);
+    }
+  }
+
+  function renderBoost() {
+    ensureBoostWeek();
+    if (el.boostLeft) el.boostLeft.textContent = Math.max(0, BOOST_MAX - profile.boost);
+    for (var i = 0; i < BOOST_PACKS.length; i++) {
+      var b = el['boostBtn' + i];
+      if (!b) continue;
+      var p = BOOST_PACKS[i];
+      b.textContent = '+' + p.add + ' этажей — ' + p.cost + ' ◆';
+      b.disabled = profile.gems < p.cost || profile.boost + p.add > BOOST_MAX;
+    }
+  }
+
+  function buyBoost(i) {
+    ensureBoostWeek();
+    var p = BOOST_PACKS[i];
+    if (!p) return;
+    if (profile.boost + p.add > BOOST_MAX) { showToast('Максимум +' + BOOST_MAX + ' за неделю'); return; }
+    if (profile.gems < p.cost) { showToast('Нужно ' + p.cost + ' ◆'); return; }
+    profile.gems -= p.cost;
+    profile.boost += p.add;
+    save(STORE_KEYS.gems, profile.gems);
+    save(STORE_KEYS.boost, profile.boost);
+    save(STORE_KEYS.boostWeek, profile.boostWeek);
+
+    var total = profile.best + profile.boost;
+    recordLocalScore(total, true);
+    submitRemoteScore(total, true);
+    updateMenuStats();
+    updateSkinUI();
+    renderBoost();
+    renderBoard(leaderboard.rows, leaderboard.remote);
+    showToast('Буст +' + p.add + ' к рейтингу');
   }
 
   /* ==========================================================================
@@ -3936,7 +4045,7 @@ body.night .board-title { background: rgba(224, 163, 60, 0.25); color: #ffd98a; 
 
         var score = document.createElement('span');
         score.className = 'board-score';
-        score.textContent = row.score;
+        score.textContent = (row.boosted ? '⚡ ' : '') + row.score;
 
         li.appendChild(rank);
         li.appendChild(name);
@@ -3954,6 +4063,7 @@ body.night .board-title { background: rgba(224, 163, 60, 0.25); color: #ffd98a; 
     game.state = STATE.BOARD;
     el.hud.classList.add('hidden');
     renderBoard(leaderboard.rows, false); // сразу показываем локальные данные
+    renderBoost();
     showScreen(el.screenBoard);
 
     // Если настроен сервер — подменяем на общий топ, когда он придёт
@@ -3996,6 +4106,9 @@ body.night .board-title { background: rgba(224, 163, 60, 0.25); color: #ffd98a; 
   el.btnDailyBack.addEventListener('click', function () { SFX.ui(); goMenu(); });
   el.btnDailyClaim.addEventListener('click', function () { SFX.ui(); claimDaily(); });
   el.btnAch.addEventListener('click', function () { SFX.ui(); openAch(); });
+  if (el.boostBtn0) el.boostBtn0.addEventListener('click', function () { SFX.ui(); buyBoost(0); });
+  if (el.boostBtn1) el.boostBtn1.addEventListener('click', function () { SFX.ui(); buyBoost(1); });
+  if (el.boostBtn2) el.boostBtn2.addEventListener('click', function () { SFX.ui(); buyBoost(2); });
   el.btnAchBack.addEventListener('click', function () { SFX.ui(); goMenu(); });
   el.btnUpRate.addEventListener('click', function () { SFX.ui(); buyUpRate(); });
   el.btnUpCap.addEventListener('click', function () { SFX.ui(); buyUpCap(); });

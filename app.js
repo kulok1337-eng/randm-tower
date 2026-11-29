@@ -165,10 +165,11 @@ const server = http.createServer(function (req, res) {
 
       const score = Math.max(0, Math.min(10000, parseInt(body.score, 10) || 0));
       const title = String(body.title || '').slice(0, 24);
+      const boosted = body.boosted ? 1 : 0;
       const scores = readScores();
       const prev = scores[id];
       if (!prev || score > prev.score) {
-        scores[id] = { id: id, name: name, score: score, title: title };
+        scores[id] = { id: id, name: name, score: score, title: title, boosted: boosted };
         writeScores(scores);
       } else if (title && prev.title !== title) {
         prev.title = title;
