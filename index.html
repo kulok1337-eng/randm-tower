@@ -1028,7 +1028,7 @@ body.night .board-title { background: rgba(224, 163, 60, 0.25); color: #ffd98a; 
 .boost-left { font-weight: 700; font-size: 11px; color: var(--text-dim); }
 .boost-btn { width: 100%; margin-bottom: 6px; font-size: 14px; padding: 10px; }
 body.night .boost-box { border-color: rgba(200, 220, 235, 0.25); }
-body.night .boost-title { color: #e9f2f8; }
+body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6px 0 10px; font-size: 13px; padding: 10px; }
 </style>
 </head>
 <body>
@@ -1401,6 +1401,51 @@ body.night .boost-title { color: #e9f2f8; }
       price: 7000,
       img: 'rich.png?v=3',
       palette: { body: '#5aa84a', body2: '#245c1e', accent: '#ffd85c', led: '#fff6cf' }
+    },
+    {
+      id: 'cyber',
+      bonus: 100,
+      name: 'Кибер-Рик',
+      desc: 'Неон, схемы и стальные пластины.',
+      price: 8500,
+      img: 'cyber.png?v=1',
+      palette: { body: '#4a5870', body2: '#141c2c', accent: '#5fd0ff', led: '#e6f8ff' }
+    },
+    {
+      id: 'viking',
+      bonus: 112,
+      name: 'Викинг-Рик',
+      desc: 'Шлем с рогами, борода и топор.',
+      price: 9500,
+      img: 'viking.png?v=1',
+      palette: { body: '#7a5a34', body2: '#3a2714', accent: '#e0b070', led: '#fff1d8' }
+    },
+    {
+      id: 'zombie',
+      bonus: 124,
+      name: 'Зомби-Рик',
+      desc: 'Полежал в земле. Всё ещё огурчик.',
+      price: 10500,
+      img: 'zombie.png?v=1',
+      palette: { body: '#7f9166', body2: '#39452c', accent: '#c8d6a8', led: '#eef4dd' }
+    },
+    {
+      id: 'samurai',
+      bonus: 138,
+      name: 'Самурай-Рик',
+      desc: 'Доспех, дракон и катана.',
+      price: 12000,
+      img: 'samurai.png?v=1',
+      palette: { body: '#7a2b2b', body2: '#2a0f0f', accent: '#e0b45c', led: '#fff0c8' }
+    },
+    {
+      id: 'toxic',
+      bonus: 150,
+      name: 'Токсик-Рик',
+      desc: 'Светится в темноте. Не трогай.',
+      price: 13000,
+      img: 'toxic.png?v=1',
+      palette: { body: '#6fd42a', body2: '#2a5c10', accent: '#c9ff7a', led: '#f4ffe0' }
     }
   ];
 
@@ -1603,6 +1648,25 @@ body.night .boost-title { color: #e9f2f8; }
     boost: 'dragtower.boost',
     boostWeek: 'dragtower.boostWeek'
   };
+
+  /* Однократный сброс прогресса перед релизом:
+     стирает кристаллы, скины, банку, достижения и локальный топ.
+     Настройки (звук, тема) не трогает. */
+  var FRESH_TAG = 'release-2026-12-01';
+  (function () {
+    try {
+      if (window.localStorage.getItem('dragtower.fresh') === FRESH_TAG) return;
+      var resetKeys = [
+        'dragtower.gems', 'dragtower.best', 'dragtower.board',
+        'dragtower.jar', 'dragtower.jarSkins', 'dragtower.jarAt',
+        'dragtower.boost', 'dragtower.boostWeek',
+        'dragtower.ach', 'dragtower.stats', 'dragtower.titles', 'dragtower.title',
+        'dragtower.tasks', 'dragtower.daily', 'dragtower.owned'
+      ];
+      for (var rk = 0; rk < resetKeys.length; rk++) window.localStorage.removeItem(resetKeys[rk]);
+      window.localStorage.setItem('dragtower.fresh', FRESH_TAG);
+    } catch (e) { /* приватный режим — просто пропускаем */ }
+  })();
 
   function loadNum(key, fallback) {
     try {
@@ -1850,7 +1914,7 @@ body.night .boost-title { color: #e9f2f8; }
       rows.push({ id: key, name: tgUser.name, score: score, title: profile.title || '', boosted: !!boosted, date: Date.now() });
     }
     rows.sort(function (a, b) { return b.score - a.score; });
-    rows = rows.slice(0, 50);
+    rows = rows.slice(0, 1000);
     leaderboard.rows = rows;
     saveJSON(STORE_KEYS.board, rows);
   }
@@ -1876,7 +1940,7 @@ body.night .boost-title { color: #e9f2f8; }
   // Загрузка общего топа; возвращает промис со списком строк
   function fetchRemoteBoard() {
     if (!LEADERBOARD_API) return Promise.resolve(null);
-    return fetch(LEADERBOARD_API + '/top?limit=20')
+    return fetch(LEADERBOARD_API + '/top?limit=1000')
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (data) {
         if (!data) return null;
@@ -2847,7 +2911,7 @@ body.night .boost-title { color: #e9f2f8; }
     game.blockH = Math.max(42, Math.min(VIEW.h * 0.075, 62));
     game.startW = Math.max(120, Math.min(VIEW.w * 0.5, 212));
     // бонус скина не меняет внешний вид — только прощает промах
-    game.forgive = (activeSkin() && activeSkin().bonus) || 0;
+    game.forgive = ((activeSkin() && activeSkin().bonus) || 0) * 0.06;
     game.groundY = Math.max(80, VIEW.h * 0.16 + VIEW.safeBottom);
 
     game.tower = [];
@@ -2935,7 +2999,7 @@ body.night .boost-title { color: #e9f2f8; }
         bonus = WIDTH_BONUS;
         spawnPopup('ШИРЕ! +' + WIDTH_BONUS, '#c9861e', 0.35);
       }
-      game.nextWidth = Math.min(game.startW, placedW + bonus + game.forgive);
+      game.nextWidth = Math.min(game.startW, placedW + bonus + game.forgive * 0.35);
 
       spawnPopup('ИДЕАЛЬНО!', '#4c9a2a', 0);
       spawnPerfectParticles(placedX + placedW / 2, worldToScreenY(cur.base + game.blockH));
@@ -2945,7 +3009,7 @@ body.night .boost-title { color: #e9f2f8; }
       placedX = overlapLeft;
       placedW = overlap;
       game.streak = 0;
-      game.nextWidth = Math.min(game.startW, placedW + game.forgive);
+      game.nextWidth = Math.min(game.startW, placedW + game.forgive * 0.35);
 
       var cutX, cutW;
       if (delta > 0) { cutX = overlapRight; cutW = (cur.x + cur.w) - overlapRight; }
@@ -3706,7 +3770,7 @@ body.night .boost-title { color: #e9f2f8; }
     { id: 'perf100', title: '50 идеальных', reward: 450, need: 50, titleName: 'Снайпер', get: function () { return profile.stats.perfects; } },
     { id: 'floors500', title: '1000 этажей всего', reward: 900, need: 1000, titleName: 'Архитектор', get: function () { return profile.stats.floors; } },
     { id: 'skins5', title: '5 скинов', reward: 500, need: 5, titleName: 'Коллекционер', get: function () { return ownedSkinsCount(); } },
-    { id: 'skins9', title: 'Все 9 скинов', reward: 1500, need: 9, titleName: 'Легенда C-137', get: function () { return ownedSkinsCount(); } },
+    { id: 'skins9', title: 'Все 14 скинов', reward: 2500, need: 14, titleName: 'Легенда C-137', get: function () { return ownedSkinsCount(); } },
     { id: 'banker', title: 'Собрать банку 25 раз', reward: 600, need: 25, titleName: 'Банкир', get: function () { return profile.stats.claimed || 0; } },
     { id: 'friend', title: 'Пригласить 3 друзей', reward: 250, need: 3, titleName: 'Зазывала', get: function () { return referral.count || 0; } }
   ];
@@ -4014,17 +4078,27 @@ body.night .boost-title { color: #e9f2f8; }
   }
 
   // --- Отрисовка списка лидеров ---
-  function renderBoard(rows, isRemote) {
+  var boardState = { rows: [], isRemote: false, shown: 100 };
+
+  function renderBoard(rows, isRemote, keepShown) {
+    boardState.rows = rows || [];
+    boardState.isRemote = !!isRemote;
+    if (!keepShown) boardState.shown = 100;
+    paintBoard();
+  }
+
+  function paintBoard() {
+    var rows = boardState.rows;
     el.boardList.innerHTML = '';
 
-    if (!rows || !rows.length) {
+    if (!rows.length) {
       var empty = document.createElement('li');
       empty.className = 'board-empty';
       empty.textContent = 'Пока пусто. Сыграй партию — и займёшь первое место.';
       el.boardList.appendChild(empty);
     } else {
       var myKey = tgUser.id || 'local';
-      rows.slice(0, 20).forEach(function (row, idx) {
+      rows.slice(0, boardState.shown).forEach(function (row, idx) {
         var li = document.createElement('li');
         li.className = 'board-row' + (String(row.id) === String(myKey) ? ' me' : '');
 
@@ -4034,7 +4108,7 @@ body.night .boost-title { color: #e9f2f8; }
 
         var name = document.createElement('span');
         name.className = 'board-name';
-        name.textContent = row.name || 'Игрок'; // textContent — защита от HTML-инъекций
+        name.textContent = row.name || 'Игрок';
 
         if (row.title) {
           var ttag = document.createElement('span');
@@ -4052,11 +4126,24 @@ body.night .boost-title { color: #e9f2f8; }
         li.appendChild(score);
         el.boardList.appendChild(li);
       });
+
+      if (rows.length > boardState.shown) {
+        var more = document.createElement('li');
+        var btn = document.createElement('button');
+        btn.className = 'btn btn-ghost board-more';
+        btn.textContent = 'ПОКАЗАТЬ ЕЩЁ 100 (' + boardState.shown + ' из ' + rows.length + ')';
+        btn.addEventListener('click', function () {
+          boardState.shown += 100;
+          paintBoard();
+        });
+        more.appendChild(btn);
+        el.boardList.appendChild(more);
+      }
     }
 
-    el.boardNote.textContent = isRemote
-      ? 'Общий рейтинг игроков Telegram.'
-      : 'Локальный рейтинг этого устройства. Общий включится, когда подключишь сервер (см. README).';
+    el.boardNote.textContent = boardState.isRemote
+      ? 'Общий рейтинг игроков Telegram. Всего участников: ' + rows.length + '.'
+      : 'Локальный рейтинг этого устройства.';
   }
 
   function openBoard() {

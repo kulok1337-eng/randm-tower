@@ -1,4 +1,4 @@
-﻿/**
+/**
  * RICK TOWER — мини-сервер для Bothost.
  * Раздаёт файлы из этой же папки и, если задан BOT_TOKEN,
  * отвечает в Telegram на /start кнопкой запуска Mini App.
@@ -25,7 +25,7 @@ const APP_URL = process.env.APP_URL ||
 const DATA_DIR = process.env.DATA_DIR ||
   (fs.existsSync('/app/data') ? '/app/data' : path.join(ROOT, 'data'));
 const SCORES_FILE = path.join(DATA_DIR, 'scores.json');
-const TOP_LIMIT = 30;
+const TOP_LIMIT = 1000;
 
 function readScores() {
   try {
@@ -140,12 +140,26 @@ const server = http.createServer(function (req, res) {
   if (urlPath === '/' || urlPath === '') urlPath = '/index.html';
 
   /* ---------------- Общий лидерборд ---------------- */
+  /* ---------- Сброс лидерборда (только по секретному ключу) ---------- */
+  if (urlPath === '/api/admin/reset') {
+    const key = urlQuery(req.url).get('key') || '';
+    const secret = process.env.RESET_KEY || '';
+    if (!secret) return json(res, 403, { error: 'RESET_KEY не задан в переменных окружения' });
+    if (key !== secret) return json(res, 403, { error: 'bad key' });
+    const before = Object.keys(readScores()).length;
+    writeScores({});
+    writePlayers({});
+    return json(res, 200, { ok: true, cleared: before });
+  }
+
   if (urlPath === '/api/top') {
     const scores = readScores();
+    const limRaw = parseInt(urlQuery(req.url).get('limit'), 10);
+    const lim = Math.max(1, Math.min(TOP_LIMIT, isNaN(limRaw) ? TOP_LIMIT : limRaw));
     const rows = Object.keys(scores)
       .map(function (k) { return scores[k]; })
       .sort(function (a, b) { return b.score - a.score; })
-      .slice(0, TOP_LIMIT);
+      .slice(0, lim);
     return json(res, 200, rows);
   }
 
