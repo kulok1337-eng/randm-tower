@@ -43,7 +43,7 @@ function writeScores(obj) {
 }
 
 /* Игроки и рефералы */
-const REF_BONUS = 50;
+const REF_BONUS = 150;
 const PLAYERS_FILE = path.join(DATA_DIR, 'players.json');
 
 function readPlayers() {
@@ -59,6 +59,18 @@ function writePlayers(obj) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
     fs.writeFileSync(PLAYERS_FILE, JSON.stringify(obj));
   } catch (e) { /* ignore */ }
+}
+
+/* Однократная очистка при старте: поставь CLEAR_SCORES=1 в переменных
+   окружения и пересобери проект. После проверки убери переменную. */
+if (String(process.env.CLEAR_SCORES || '') === '1') {
+  try {
+    writeScores({});
+    writePlayers({});
+    console.log('[reset] scores.json и players.json очищены при старте');
+  } catch (e) {
+    console.log('[reset] не удалось очистить: ' + e.message);
+  }
 }
 
 function urlQuery(url) {
