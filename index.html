@@ -1193,7 +1193,7 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
       <p class="board-note">
         Каждый огурчик даёт <b id="jarRateOne">2</b> ◆ в час.
         Копится до <b id="jarCapH">8</b> часов, число огурчиков не ограничено.
-        Огурчик падает в банку каждые 35 этажей и сохраняет скин, с которым ты играл.
+        Огурчик падает в банку каждые 45 этажей и сохраняет скин, с которым ты играл.
       </p>
 
       <div id="jarGrid" class="jar-grid"></div>
@@ -1652,7 +1652,7 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
   /* Однократный сброс прогресса перед релизом:
      стирает кристаллы, скины, банку, достижения и локальный топ.
      Настройки (звук, тема) не трогает. */
-  var FRESH_TAG = 'release-2026-12-01';
+  var FRESH_TAG = 'release-2026-12-03';
   (function () {
     try {
       if (window.localStorage.getItem('dragtower.fresh') === FRESH_TAG) return;
@@ -1733,7 +1733,7 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
   /* Банка: каждый огурчик даёт пассивные кристаллы */
   var JAR_RATE_BASE = 2;   // кристаллов в час за один огурчик
   var JAR_CAP_BASE = 8;    // базовое время накопления, часов
-  var JAR_STEP_FLOOR = 35; // каждые N этажей — огурчик в банку
+  var JAR_STEP_FLOOR = 45; // каждые N этажей — огурчик в банку
   var UP_MAX = 5;
   var UP_RATE_COST = 400;
   var UP_CAP_COST = 300;
