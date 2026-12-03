@@ -2102,6 +2102,19 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
         referral.earned = parseInt(data.earned, 10) || 0;
         save('dragtower.refCount', referral.count);
         save('dragtower.refEarned', referral.earned);
+
+        // начисляем кристаллы за друзей ровно один раз
+        var applied = loadNum('dragtower.refApplied', 0);
+        var total = referral.count * REF_BONUS;
+        if (total > applied) {
+          profile.gems += (total - applied);
+          save(STORE_KEYS.gems, profile.gems);
+          save('dragtower.refApplied', total);
+          updateMenuStats();
+          updateSkinUI();
+          showToast('+ ' + (total - applied) + ' ◆ за друзей');
+          pushStateSoon();
+        }
         if (typeof data.gems === 'number') {
           /* кристаллы ведёт облачное сохранение, сервер их не затирает */
           save(STORE_KEYS.gems, profile.gems);

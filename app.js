@@ -269,10 +269,7 @@ const server = http.createServer(function (req, res) {
       mine.invitedBy = ref;
       players[me] = mine;
       inviter.gems = (inviter.gems || 0) + REF_BONUS;
-      if (inviter.state && typeof inviter.state === 'object') {
-        inviter.state.gems = (parseInt(inviter.state.gems, 10) || 0) + REF_BONUS;
-        inviter.updatedAt = Date.now();
-      }
+      inviter.pending = (parseInt(inviter.pending, 10) || 0) + REF_BONUS;
       inviter.invited = (inviter.invited || 0) + 1;
       players[ref] = inviter;
       writePlayers(players);
@@ -291,7 +288,7 @@ const server = http.createServer(function (req, res) {
     return json(res, 200, {
       count: mine ? (mine.invited || 0) : 0,
       earned: mine ? (mine.invited || 0) * REF_BONUS : 0,
-      gems: mine ? (mine.gems || 0) : 0
+      pending: mine ? (parseInt(mine.pending, 10) || 0) : 0
     });
   }
 
