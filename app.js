@@ -61,18 +61,6 @@ function writePlayers(obj) {
   } catch (e) { /* ignore */ }
 }
 
-/* Однократная очистка при старте: поставь CLEAR_SCORES=1 в переменных
-   окружения и пересобери проект. После проверки убери переменную. */
-if (String(process.env.CLEAR_SCORES || '') === '1') {
-  try {
-    writeScores({});
-    writePlayers({});
-    console.log('[reset] scores.json и players.json очищены при старте');
-  } catch (e) {
-    console.log('[reset] не удалось очистить: ' + e.message);
-  }
-}
-
 function urlQuery(url) {
   try { return new URL(url, 'http://localhost').searchParams; } catch (e) { return new URLSearchParams(); }
 }
@@ -152,6 +140,53 @@ const server = http.createServer(function (req, res) {
   if (urlPath === '/' || urlPath === '') urlPath = '/index.html';
 
   /* ---------------- Общий лидерборд ---------------- */
+  /* ---------- Облачное сохранение прогресса ---------- */
+  function stateUser(req, body) {
+    let user = verifyInitData((body && body.initData) || urlQuery(req.url).get('initData') || '');
+    if (!user && BOT_TOKEN) return null;
+    if (!user && !BOT_TOKEN) {
+      const uid = (body && body.userId) || urlQuery(req.url).get('userId') || 'local';
+      user = { id: uid, first_name: 'Игрок' };
+    }
+    return user;
+  }
+
+  if (urlPath === '/api/state' && req.method === 'GET') {
+    const user = stateUser(req, null);
+    if (!user) return json(res, 403, { error: 'bad signature' });
+    const players = readPlayers();
+    const mine = players[String(user.id)];
+    if (!mine || !mine.state) return json(res, 200, { state: null, updatedAt: 0 });
+    return json(res, 200, { state: mine.state, updatedAt: mine.updatedAt || 0 });
+  }
+
+  if (urlPath === '/api/state' && req.method === 'POST') {
+    return readBody(req, function (raw) {
+      let body = {};
+      try { body = JSON.parse(raw || '{}'); } catch (e) { return json(res, 400, { error: 'bad json' }); }
+      const user = stateUser(req, body);
+      if (!user) return json(res, 403, { error: 'bad signature' });
+
+      const id = String(user.id);
+      const name = user.username ? '@' + user.username
+        : [user.first_name, user.last_name].filter(Boolean).join(' ') || 'Игрок';
+      const players = readPlayers();
+      const mine = players[id] || { id: id, name: name, gems: 0, invitedBy: 0, invited: 0 };
+
+      const st = body.state;
+      if (!st || typeof st !== 'object') return json(res, 400, { error: 'no state' });
+      st.gems = Math.max(0, Math.min(1e9, parseInt(st.gems, 10) || 0));
+
+      mine.state = st;
+      mine.gems = st.gems;
+      mine.updatedAt = Date.now();
+      mine.name = name;
+      players[id] = mine;
+      writePlayers(players);
+      return json(res, 200, { ok: true, updatedAt: mine.updatedAt });
+    });
+  }
+
   /* ---------- Сброс лидерборда (только по секретному ключу) ---------- */
   if (urlPath === '/api/admin/reset') {
     const key = urlQuery(req.url).get('key') || '';
@@ -234,6 +269,10 @@ const server = http.createServer(function (req, res) {
       mine.invitedBy = ref;
       players[me] = mine;
       inviter.gems = (inviter.gems || 0) + REF_BONUS;
+      if (inviter.state && typeof inviter.state === 'object') {
+        inviter.state.gems = (parseInt(inviter.state.gems, 10) || 0) + REF_BONUS;
+        inviter.updatedAt = Date.now();
+      }
       inviter.invited = (inviter.invited || 0) + 1;
       players[ref] = inviter;
       writePlayers(players);

@@ -1605,6 +1605,7 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
     if (profile.gems < sk.price) return 'poor';
 
     profile.gems -= sk.price;
+    pushStateSoon();
     save(STORE_KEYS.gems, profile.gems);
     ownedSkins.push(id);
     saveJSON(OWNED_KEY, ownedSkins);
@@ -1648,25 +1649,6 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
     boost: 'dragtower.boost',
     boostWeek: 'dragtower.boostWeek'
   };
-
-  /* Однократный сброс прогресса перед релизом:
-     стирает кристаллы, скины, банку, достижения и локальный топ.
-     Настройки (звук, тема) не трогает. */
-  var FRESH_TAG = 'release-2026-12-03';
-  (function () {
-    try {
-      if (window.localStorage.getItem('dragtower.fresh') === FRESH_TAG) return;
-      var resetKeys = [
-        'dragtower.gems', 'dragtower.best', 'dragtower.board',
-        'dragtower.jar', 'dragtower.jarSkins', 'dragtower.jarAt',
-        'dragtower.boost', 'dragtower.boostWeek',
-        'dragtower.ach', 'dragtower.stats', 'dragtower.titles', 'dragtower.title',
-        'dragtower.tasks', 'dragtower.daily', 'dragtower.owned'
-      ];
-      for (var rk = 0; rk < resetKeys.length; rk++) window.localStorage.removeItem(resetKeys[rk]);
-      window.localStorage.setItem('dragtower.fresh', FRESH_TAG);
-    } catch (e) { /* приватный режим — просто пропускаем */ }
-  })();
 
   function loadNum(key, fallback) {
     try {
@@ -1737,6 +1719,124 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
   var UP_MAX = 5;
   var UP_RATE_COST = 400;
   var UP_CAP_COST = 300;
+
+  /* ==========================================================================
+     ОБЛАЧНОЕ СОХРАНЕНИЕ
+     Прогресс лежит и локально, и на сервере (players.json -> state).
+     При старте: если на сервере есть сохранение — оно главнее (кроссплатформа).
+     После каждого изменения: тихая отправка на сервер.
+     ========================================================================== */
+  var cloudTimer = 0;
+  var cloudBusy = false;
+
+  function collectState() {
+    return {
+      gems: profile.gems,
+      best: profile.best,
+      jarSkins: profile.jarSkins,
+      jar: profile.jarSkins.length,
+      jarAt: profile.jarAt,
+      up: profile.up,
+      ach: profile.ach,
+      stats: profile.stats,
+      titles: profile.titles,
+      title: profile.title,
+      daily: profile.daily,
+      boost: profile.boost,
+      boostWeek: profile.boostWeek,
+      tasks: loadJSON(STORE_KEYS.tasks, null),
+      owned: loadJSON(OWNED_KEY, ['classic']),
+      refCount: referral.count || 0,
+      refEarned: referral.earned || 0,
+      savedAt: Date.now()
+    };
+  }
+
+  function applyState(st) {
+    if (!st || typeof st !== 'object') return;
+    profile.gems = parseInt(st.gems, 10) || 0;
+    profile.best = parseInt(st.best, 10) || 0;
+    if (Array.isArray(st.jarSkins)) profile.jarSkins = st.jarSkins.slice();
+    profile.jar = profile.jarSkins.length;
+    profile.jarAt = parseInt(st.jarAt, 10) || 0;
+    if (st.up) profile.up = { rate: parseInt(st.up.rate, 10) || 0, cap: parseInt(st.up.cap, 10) || 0 };
+    if (Array.isArray(st.ach)) profile.ach = st.ach.slice();
+    if (st.stats) profile.stats = st.stats;
+    if (Array.isArray(st.titles)) profile.titles = st.titles.slice();
+    if (typeof st.title === 'string') profile.title = st.title;
+    if (st.daily) profile.daily = st.daily;
+    profile.boost = parseInt(st.boost, 10) || 0;
+    if (st.boostWeek) profile.boostWeek = st.boostWeek;
+    if (st.tasks && typeof st.tasks === 'object') {
+      tasksState = st.tasks;
+      saveJSON(STORE_KEYS.tasks, tasksState);
+    }
+    if (Array.isArray(st.owned) && st.owned.length) {
+      ownedSkins = st.owned.slice();
+      saveJSON(OWNED_KEY, ownedSkins);
+    }
+    if (typeof st.refCount === 'number') referral.count = st.refCount;
+    if (typeof st.refEarned === 'number') referral.earned = st.refEarned;
+
+    save(STORE_KEYS.gems, profile.gems);
+    save(STORE_KEYS.best, profile.best);
+    saveJSON(STORE_KEYS.jarSkins, profile.jarSkins);
+    save(STORE_KEYS.jar, profile.jar);
+    save(STORE_KEYS.jarAt, profile.jarAt);
+    saveJSON(STORE_KEYS.up, profile.up);
+    saveJSON(STORE_KEYS.ach, profile.ach);
+    saveJSON(STORE_KEYS.stats, profile.stats);
+    saveJSON(STORE_KEYS.titles, profile.titles);
+    try { window.localStorage.setItem(STORE_KEYS.title, profile.title || ''); } catch (e) {}
+    saveJSON(STORE_KEYS.daily, profile.daily);
+    save(STORE_KEYS.boost, profile.boost);
+    save(STORE_KEYS.boostWeek, profile.boostWeek);
+
+    updateMenuStats();
+    updateSkinUI();
+    renderTitleStrip();
+    renderBoost();
+  }
+
+  function pushState() {
+    if (!LEADERBOARD_API || !tg) return;
+    if (cloudBusy) { cloudTimer = setTimeout(pushState, 900); return; }
+    cloudBusy = true;
+    try {
+      fetch(LEADERBOARD_API + '/state', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ initData: tg.initData, state: collectState() })
+      }).then(function () { cloudBusy = false; })
+        ['catch'](function () { cloudBusy = false; });
+    } catch (e) { cloudBusy = false; }
+  }
+
+  function pushStateSoon() {
+    if (cloudTimer) clearTimeout(cloudTimer);
+    cloudTimer = setTimeout(pushState, 900);
+  }
+
+  function loadCloudState() {
+    if (!LEADERBOARD_API || !tg) return Promise.resolve(null);
+    if (window.__freshReset) {
+      // прогресс только что очищен — не даём серверу вернуть старое
+      pushState();
+      return Promise.resolve(null);
+    }
+    return fetch(LEADERBOARD_API + '/state?initData=' + encodeURIComponent(tg.initData))
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) {
+        if (data && data.state) {
+          applyState(data.state);
+          window.__cloudLoaded = true;
+          return data.state;
+        }
+        pushState();
+        return null;
+      })
+      ['catch'](function () { return null; });
+  }
 
   /* ==========================================================================
      2. TELEGRAM WEBAPP SDK
@@ -2003,7 +2103,7 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
         save('dragtower.refCount', referral.count);
         save('dragtower.refEarned', referral.earned);
         if (typeof data.gems === 'number') {
-          profile.gems = data.gems;
+          /* кристаллы ведёт облачное сохранение, сервер их не затирает */
           save(STORE_KEYS.gems, profile.gems);
         }
         return data;
@@ -3110,6 +3210,7 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
 
     ensureBoostWeek();
     var boardScore = game.score + profile.boost;
+    pushStateSoon();
     recordLocalScore(boardScore, profile.boost > 0);
     submitRemoteScore(boardScore, profile.boost > 0);
     renderBoost();
@@ -3527,6 +3628,7 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
     if (profile.gems < p.cost) { showToast('Нужно ' + p.cost + ' ◆'); return; }
     profile.gems -= p.cost;
     profile.boost += p.add;
+    pushStateSoon();
     save(STORE_KEYS.gems, profile.gems);
     save(STORE_KEYS.boost, profile.boost);
     save(STORE_KEYS.boostWeek, profile.boostWeek);
@@ -3574,6 +3676,7 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
     profile.gems += pending;
     profile.jarAt = Date.now();
     profile.stats.claimed = (profile.stats.claimed || 0) + 1;
+    pushStateSoon();
     save(STORE_KEYS.gems, profile.gems);
     save(STORE_KEYS.jarAt, profile.jarAt);
     saveJSON(STORE_KEYS.stats, profile.stats);
@@ -3645,6 +3748,7 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
     if (profile.gems < cost) { showToast('Нужно ' + cost + ' ◆'); return; }
     profile.gems -= cost;
     profile.up.rate++;
+    pushStateSoon();
     save(STORE_KEYS.gems, profile.gems);
     saveJSON(STORE_KEYS.up, profile.up);
     updateMenuStats(); updateSkinUI(); renderJar();
@@ -3657,6 +3761,7 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
     if (profile.gems < cost) { showToast('Нужно ' + cost + ' ◆'); return; }
     profile.gems -= cost;
     profile.up.cap++;
+    pushStateSoon();
     save(STORE_KEYS.gems, profile.gems);
     saveJSON(STORE_KEYS.up, profile.up);
     updateMenuStats(); updateSkinUI(); renderJar();
@@ -3721,6 +3826,7 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
     profile.gems += reward;
     save(STORE_KEYS.gems, profile.gems);
     saveJSON(STORE_KEYS.daily, d);
+    pushStateSoon();
     updateMenuStats();
     updateSkinUI();
     renderDaily();
@@ -3831,6 +3937,7 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
   function claimAch(def) {
     if (!achDone(def) || achClaimed(def)) return;
     profile.ach.push(def.id);
+    pushStateSoon();
     profile.gems += def.reward;
     if (def.titleName && profile.titles.indexOf(def.titleName) < 0) {
       profile.titles.push(def.titleName);
@@ -3844,6 +3951,7 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
 
   function equipTitle(name) {
     profile.title = profile.title === name ? '' : name;
+    pushStateSoon();
     try { window.localStorage.setItem(STORE_KEYS.title, profile.title); } catch (e) {}
     renderTitleStrip();
     renderAch();
@@ -3957,6 +4065,7 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
   function claimTask(def) {
     if (!taskDone(def) || taskClaimed(def)) return;
     tasksState.claimed.push(def.id);
+    pushStateSoon();
     saveJSON(STORE_KEYS.tasks, tasksState);
     profile.gems += def.reward;
     save(STORE_KEYS.gems, profile.gems);
@@ -4258,6 +4367,13 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
   updateSkinUI();
   refreshToggles();
   showScreen(el.screenStart);
+  if (LEADERBOARD_API && tg) {
+    loadCloudState();
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') pushState();
+    });
+    window.addEventListener('pagehide', pushState);
+  }
   requestAnimationFrame(loop);
 
 })();
