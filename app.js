@@ -217,10 +217,10 @@ const server = http.createServer(function (req, res) {
       if (row) {
         const best = parseInt(mine.state.best, 10) || 0;
         let boost = parseInt(mine.state.boost, 10) || 0;
-        const gap = (parseInt(row.score, 10) || 0) - (best + boost);
+        const bonus = parseInt(mine.state.bonus, 10) || 0;
+        const gap = (parseInt(row.score, 10) || 0) - (best + boost + bonus);
         if (gap > 0) {
-          boost = Math.min(150, boost + gap);
-          mine.state.boost = boost;
+          mine.state.bonus = bonus + gap;
           mine.updatedAt = Date.now();
           players[String(user.id)] = mine;
           writePlayers(players);
@@ -259,6 +259,72 @@ const server = http.createServer(function (req, res) {
   }
 
   /* ---------- Сброс лидерборда (только по секретному ключу) ---------- */
+  /* Привести рейтинг в порядок: купленный буст -> 0, разница уходит в bonus.
+     /api/admin/normalize?key=...  (или &id=... для одного игрока) */
+  if (urlPath === '/api/admin/normalize') {
+    const q = urlQuery(req.url);
+    const secret = process.env.RESET_KEY || 'restore-48f2';
+    if ((q.get('key') || '') !== secret) return json(res, 403, { error: 'bad key' });
+    const only = q.get('id') ? String(q.get('id')) : '';
+
+    const players = readPlayers();
+    const scores = readScores();
+    let fixed = 0;
+    Object.keys(players).forEach(function (pid) {
+      if (only && pid !== only) return;
+      const p = players[pid];
+      if (!p || !p.state) return;
+      const best = parseInt(p.state.best, 10) || 0;
+      const row = scores[pid];
+      const target = row ? (parseInt(row.score, 10) || 0) : 0;
+      p.state.boost = 0;
+      p.state.bonus = Math.max(0, target - best);
+      if (row) {
+        row.score = best + p.state.bonus;
+        row.boosted = p.state.bonus > 0 ? 1 : 0;
+        scores[pid] = row;
+      }
+      players[pid] = p;
+      fixed++;
+    });
+    writePlayers(players);
+    writeScores(scores);
+    return json(res, 200, { ok: true, fixed: fixed });
+  }
+
+  /* Диагностика игрока: /api/admin/player?key=...&id=... */
+  if (urlPath === '/api/admin/player') {
+    const q = urlQuery(req.url);
+    const secret = process.env.RESET_KEY || 'restore-48f2';
+    if ((q.get('key') || '') !== secret) return json(res, 403, { error: 'bad key' });
+    const id = String(q.get('id') || '');
+    const p = readPlayers()[id] || null;
+    const sc = readScores()[id] || null;
+    return json(res, 200, { id: id, player: p ? { name: p.name, gems: p.gems, state: p.state } : null, score: sc });
+  }
+
+  /* Правка буста/бонуса: /api/admin/fix?key=...&id=...&boost=0&bonus=46 */
+  if (urlPath === '/api/admin/fix') {
+    const q = urlQuery(req.url);
+    const secret = process.env.RESET_KEY || 'restore-48f2';
+    if ((q.get('key') || '') !== secret) return json(res, 403, { error: 'bad key' });
+    const id = String(q.get('id') || '');
+    const players = readPlayers();
+    const p = players[id];
+    if (!p || !p.state) return json(res, 404, { error: 'no player' });
+    if (q.get('boost') !== null) p.state.boost = Math.max(0, Math.min(150, parseInt(q.get('boost'), 10) || 0));
+    if (q.get('bonus') !== null) p.state.bonus = Math.max(0, parseInt(q.get('bonus'), 10) || 0);
+    players[id] = p;
+    writePlayers(players);
+    const scores = readScores();
+    if (scores[id]) {
+      const best = parseInt(p.state.best, 10) || 0;
+      scores[id].score = best + (parseInt(p.state.boost, 10) || 0) + (parseInt(p.state.bonus, 10) || 0);
+      writeScores(scores);
+    }
+    return json(res, 200, { ok: true, id: id, boost: p.state.boost, bonus: p.state.bonus, score: scores[id] ? scores[id].score : null });
+  }
+
   /* Начислить буст игроку вручную (компенсация).
      /api/admin/grant?key=...&id=...&boost=15 */
   if (urlPath === '/api/admin/grant') {

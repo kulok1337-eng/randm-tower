@@ -1141,7 +1141,7 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
       <ol id="boardList" class="board-list"></ol>
 
       <div class="boost-box">
-        <div class="boost-title">⚡ Буст рейтинга <span class="boost-left">осталось <b id="boostLeft">150</b> за неделю</span></div>
+        <div class="boost-title">⚡ Буст рейтинга <span class="boost-left">куплено <b id="boostCur">0</b> из <b id="boostLeft">150</b></span></div>
         <button id="boostBtn0" class="btn btn-ghost boost-btn">+10 этажей — 200 ◆</button>
         <button id="boostBtn1" class="btn btn-ghost boost-btn">+50 этажей — 800 ◆</button>
         <button id="boostBtn2" class="btn btn-ghost boost-btn">+150 этажей — 2000 ◆</button>
@@ -1647,7 +1647,8 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
     titles: 'dragtower.titles',
     title: 'dragtower.title',
     boost: 'dragtower.boost',
-    boostWeek: 'dragtower.boostWeek'
+    boostWeek: 'dragtower.boostWeek',
+    bonus: 'dragtower.bonus'
   };
 
   function loadNum(key, fallback) {
@@ -1703,6 +1704,7 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
     boostWeek: (function () {
       try { return window.localStorage.getItem(STORE_KEYS.boostWeek) || ''; } catch (e) { return ''; }
     })(),
+    bonus: loadNum('dragtower.bonus', 0),
     stats: loadJSON(STORE_KEYS.stats, null) || { floors: 0, perfects: 0, runs: 0, claimed: 0 }
   };
 
@@ -1743,6 +1745,7 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
       title: profile.title,
       daily: profile.daily,
       boost: profile.boost,
+      bonus: profile.bonus,
       boostWeek: profile.boostWeek,
       tasks: loadJSON(STORE_KEYS.tasks, null),
       owned: loadJSON(OWNED_KEY, ['classic']),
@@ -1797,6 +1800,7 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
       };
     }
     profile.boost = Math.max(profile.boost || 0, parseInt(st.boost, 10) || 0);
+    profile.bonus = Math.max(profile.bonus || 0, parseInt(st.bonus, 10) || 0);
     if (st.boostWeek) profile.boostWeek = st.boostWeek;
     if (st.tasks && typeof st.tasks === 'object') {
       tasksState = st.tasks;
@@ -1822,6 +1826,7 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
     saveJSON(STORE_KEYS.daily, profile.daily);
     save(STORE_KEYS.boost, profile.boost);
     save(STORE_KEYS.boostWeek, profile.boostWeek);
+    save(STORE_KEYS.bonus, profile.bonus);
 
     updateMenuStats();
     updateSkinUI();
@@ -1878,7 +1883,7 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
           // рекорд мог быть выше серверной записи (например, после чистки топа)
           setTimeout(function () {
             ensureBoostWeek();
-            var total = profile.best + profile.boost;
+            var total = profile.best + (profile.boost || 0) + (profile.bonus || 0);
             if (total > 0) submitRemoteScore(total, profile.boost > 0);
           }, 1200);
           return data.state;
@@ -3286,7 +3291,7 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
     el.tapHint.classList.add('hidden');
 
     el.overScore.textContent = game.score;
-    el.overBest.textContent = profile.best + (profile.boost || 0);
+    el.overBest.textContent = profile.best + (profile.boost || 0) + (profile.bonus || 0);
     el.overGems.textContent = game.gems;
     el.overGemsTotal.textContent = profile.gems;
     el.overNewBest.classList.toggle('hidden', !game.newBest);
@@ -3514,6 +3519,7 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
     achList: document.getElementById('achList'),
     titleStrip: document.getElementById('titleStrip'),
     boostLeft: document.getElementById('boostLeft'),
+    boostCur: document.getElementById('boostCur'),
     boostBtn0: document.getElementById('boostBtn0'),
     boostBtn1: document.getElementById('boostBtn1'),
     boostBtn2: document.getElementById('boostBtn2'),
@@ -3569,13 +3575,13 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
   function updateHud() {
     el.hudScore.textContent = game.score;
     el.hudGems.textContent = game.gems;
-    el.hudBest.textContent = profile.best + (profile.boost || 0);
+    el.hudBest.textContent = profile.best + (profile.boost || 0) + (profile.bonus || 0);
     el.hudStreak.textContent = game.streak;
     el.streakChip.classList.toggle('hot', game.streak >= 2);
   }
 
   function updateMenuStats() {
-    el.startBest.textContent = profile.best + (profile.boost || 0);
+    el.startBest.textContent = profile.best + (profile.boost || 0) + (profile.bonus || 0);
     el.startGems.textContent = profile.gems;
   }
 
@@ -3672,7 +3678,8 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
 
   function renderBoost() {
     ensureBoostWeek();
-    if (el.boostLeft) el.boostLeft.textContent = Math.max(0, BOOST_MAX - (profile.boost || 0));
+    if (el.boostLeft) el.boostLeft.textContent = BOOST_MAX;
+    if (el.boostCur) el.boostCur.textContent = profile.boost || 0;
     for (var i = 0; i < BOOST_PACKS.length; i++) {
       var b = el['boostBtn' + i];
       if (!b) continue;
@@ -3695,7 +3702,7 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
     save(STORE_KEYS.boost, profile.boost);
     save(STORE_KEYS.boostWeek, profile.boostWeek);
 
-    var total = profile.best + profile.boost;
+    var total = profile.best + (profile.boost || 0) + (profile.bonus || 0);
     recordLocalScore(total, true);
     submitRemoteScore(total, true);
     updateMenuStats();
