@@ -1752,20 +1752,51 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
     };
   }
 
+  function mergeMaxNumbers(localObj, remoteObj) {
+    var out = {};
+    var keys = {};
+    var k;
+    for (k in localObj) keys[k] = 1;
+    for (k in remoteObj) keys[k] = 1;
+    for (k in keys) {
+      out[k] = Math.max(parseInt(localObj[k], 10) || 0, parseInt(remoteObj[k], 10) || 0);
+    }
+    return out;
+  }
+
+  function unionList(a, b) {
+    var out = [];
+    var seen = {};
+    (Array.isArray(a) ? a : []).concat(Array.isArray(b) ? b : []).forEach(function (v) {
+      if (seen[v]) return;
+      seen[v] = 1;
+      out.push(v);
+    });
+    return out;
+  }
+
   function applyState(st) {
     if (!st || typeof st !== 'object') return;
-    profile.gems = parseInt(st.gems, 10) || 0;
-    profile.best = parseInt(st.best, 10) || 0;
-    if (Array.isArray(st.jarSkins)) profile.jarSkins = st.jarSkins.slice();
+    // не перезаписываем, а объединяем: ничего не теряется
+    profile.gems = Math.max(profile.gems || 0, parseInt(st.gems, 10) || 0);
+    profile.best = Math.max(profile.best || 0, parseInt(st.best, 10) || 0);
+    if (Array.isArray(st.jarSkins) && st.jarSkins.length > profile.jarSkins.length) {
+      profile.jarSkins = st.jarSkins.slice();
+    }
     profile.jar = profile.jarSkins.length;
-    profile.jarAt = parseInt(st.jarAt, 10) || 0;
-    if (st.up) profile.up = { rate: parseInt(st.up.rate, 10) || 0, cap: parseInt(st.up.cap, 10) || 0 };
-    if (Array.isArray(st.ach)) profile.ach = st.ach.slice();
-    if (st.stats) profile.stats = st.stats;
-    if (Array.isArray(st.titles)) profile.titles = st.titles.slice();
-    if (typeof st.title === 'string') profile.title = st.title;
-    if (st.daily) profile.daily = st.daily;
-    profile.boost = parseInt(st.boost, 10) || 0;
+    profile.jarAt = Math.max(profile.jarAt || 0, parseInt(st.jarAt, 10) || 0);
+    if (st.up) profile.up = mergeMaxNumbers(profile.up, st.up);
+    profile.ach = unionList(profile.ach, st.ach);
+    if (st.stats) profile.stats = mergeMaxNumbers(profile.stats, st.stats);
+    profile.titles = unionList(profile.titles, st.titles);
+    if (typeof st.title === 'string' && st.title && !profile.title) profile.title = st.title;
+    if (st.daily) {
+      profile.daily = {
+        last: (st.daily.last && st.daily.last > (profile.daily.last || '')) ? st.daily.last : (profile.daily.last || ''),
+        streak: Math.max(profile.daily.streak || 0, parseInt(st.daily.streak, 10) || 0)
+      };
+    }
+    profile.boost = Math.max(profile.boost || 0, parseInt(st.boost, 10) || 0);
     if (st.boostWeek) profile.boostWeek = st.boostWeek;
     if (st.tasks && typeof st.tasks === 'object') {
       tasksState = st.tasks;
@@ -1807,7 +1838,11 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ initData: tg.initData, state: collectState() })
-      }).then(function () { cloudBusy = false; })
+      }).then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (res) {
+          if (res && res.updatedAt) save('dragtower.stateAt', res.updatedAt);
+          cloudBusy = false;
+        })
         ['catch'](function () { cloudBusy = false; });
     } catch (e) { cloudBusy = false; }
   }
@@ -1828,8 +1863,24 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (data) {
         if (data && data.state) {
+          var remoteAt = parseInt(data.updatedAt, 10) || 0;
+          var localAt = loadNum('dragtower.stateAt', 0);
           applyState(data.state);
+          // если сервер новее — берём его баланс как есть (иначе можно «заработать» на возврате)
+          if (remoteAt > localAt) {
+            profile.gems = parseInt(data.state.gems, 10) || 0;
+            save(STORE_KEYS.gems, profile.gems);
+            save('dragtower.stateAt', remoteAt);
+            updateMenuStats();
+            updateSkinUI();
+          }
           window.__cloudLoaded = true;
+          // рекорд мог быть выше серверной записи (например, после чистки топа)
+          setTimeout(function () {
+            ensureBoostWeek();
+            var total = profile.best + profile.boost;
+            if (total > 0) submitRemoteScore(total, profile.boost > 0);
+          }, 1200);
           return data.state;
         }
         pushState();
@@ -3896,10 +3947,19 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
 
   function ownedSkinsCount() {
     if (!window.DRAG_SKINS) return 1;
-    var owned = loadJSON(STORE_KEYS.owned, []);
+    var owned = loadJSON(OWNED_KEY, []);
     if (!Array.isArray(owned)) owned = [];
     if (owned.indexOf('classic') < 0) owned.push('classic');
-    return owned.length;
+    // только реально существующие скины каталога, без дублей
+    var seen = {};
+    var n = 0;
+    for (var i = 0; i < owned.length; i++) {
+      var id = owned[i];
+      if (!SKINS_BY_ID[id] || seen[id]) continue;
+      seen[id] = 1;
+      n++;
+    }
+    return n;
   }
 
   function achDone(def) { return def.get() >= def.need; }

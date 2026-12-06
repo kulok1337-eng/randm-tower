@@ -22,44 +22,95 @@ const APP_URL = process.env.APP_URL ||
 /* Общий лидерборд: максимум 30 записей, по одной на игрока.
    Данные лежат в файле. На Bothost есть постоянная папка /app/data —
    используем её, иначе кладём рядом с игрой. */
-const DATA_DIR = process.env.DATA_DIR ||
-  (fs.existsSync('/app/data') ? '/app/data' : path.join(ROOT, 'data'));
+let DATA_DIR = process.env.DATA_DIR || '';
+if (!DATA_DIR) {
+  if (process.platform !== 'win32') {
+    DATA_DIR = '/app/data';
+    try { fs.mkdirSync(DATA_DIR, { recursive: true }); }
+    catch (e) { DATA_DIR = path.join(ROOT, 'data'); }
+  } else {
+    DATA_DIR = path.join(ROOT, 'data');
+  }
+}
+try { fs.mkdirSync(DATA_DIR, { recursive: true }); } catch (e) {}
+
+/* Перенос базы из старой папки приложения в постоянную.
+   Ничего не удаляем: если в новой папке файла нет, копируем старый. */
+const LEGACY_DIR = path.join(ROOT, 'data');
+if (path.resolve(LEGACY_DIR) !== path.resolve(DATA_DIR)) {
+  ['scores.json', 'players.json', 'scores.backup.json', 'players.backup.json'].forEach(function (name) {
+    try {
+      const from = path.join(LEGACY_DIR, name);
+      const to = path.join(DATA_DIR, name);
+      if (fs.existsSync(from) && !fs.existsSync(to)) {
+        fs.copyFileSync(from, to);
+        console.log('[migrate] ' + name + ' -> ' + DATA_DIR);
+      }
+    } catch (e) { /* ignore */ }
+  });
+}
 const SCORES_FILE = path.join(DATA_DIR, 'scores.json');
+const SCORES_BAK = path.join(DATA_DIR, 'scores.backup.json');
 const TOP_LIMIT = 1000;
 
-function readScores() {
+function readJSON(file) {
   try {
-    const raw = fs.readFileSync(SCORES_FILE, 'utf8');
+    const raw = fs.readFileSync(file, 'utf8');
     const obj = JSON.parse(raw);
-    return obj && typeof obj === 'object' ? obj : {};
-  } catch (e) { return {}; }
+    return obj && typeof obj === 'object' ? obj : null;
+  } catch (e) { return null; }
+}
+
+function readScores() {
+  const main = readJSON(SCORES_FILE);
+  if (main && Object.keys(main).length) return main;
+  const bak = readJSON(SCORES_BAK);
+  if (bak && Object.keys(bak).length) {
+    console.log('[scores] основной файл пуст — восстановлено из резервной копии: ' +
+      Object.keys(bak).length);
+    return bak;
+  }
+  return main || {};
 }
 
 function writeScores(obj) {
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(SCORES_FILE, JSON.stringify(obj));
+    const data = JSON.stringify(obj);
+    fs.writeFileSync(SCORES_FILE, data);
+    fs.writeFileSync(SCORES_BAK, data);   // зеркальная копия
   } catch (e) { /* перезапуск не должен падать из-за файла */ }
 }
 
 /* Игроки и рефералы */
 const REF_BONUS = 150;
 const PLAYERS_FILE = path.join(DATA_DIR, 'players.json');
+const PLAYERS_BAK = path.join(DATA_DIR, 'players.backup.json');
 
 function readPlayers() {
-  try {
-    const raw = fs.readFileSync(PLAYERS_FILE, 'utf8');
-    const obj = JSON.parse(raw);
-    return obj && typeof obj === 'object' ? obj : {};
-  } catch (e) { return {}; }
+  const main = readJSON(PLAYERS_FILE);
+  if (main && Object.keys(main).length) return main;
+  const bak = readJSON(PLAYERS_BAK);
+  if (bak && Object.keys(bak).length) return bak;
+  return main || {};
 }
 
 function writePlayers(obj) {
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(PLAYERS_FILE, JSON.stringify(obj));
+    const data = JSON.stringify(obj);
+    fs.writeFileSync(PLAYERS_FILE, data);
+    fs.writeFileSync(PLAYERS_BAK, data);  // зеркальная копия
   } catch (e) { /* ignore */ }
 }
+
+/* при старте делаем резервные копии, даже если их ещё нет */
+try {
+  const sc = readJSON(SCORES_FILE);
+  if (sc && Object.keys(sc).length) fs.writeFileSync(SCORES_BAK, JSON.stringify(sc));
+  const pl = readJSON(PLAYERS_FILE);
+  if (pl && Object.keys(pl).length) fs.writeFileSync(PLAYERS_BAK, JSON.stringify(pl));
+} catch (e) { /* ignore */ }
 
 function urlQuery(url) {
   try { return new URL(url, 'http://localhost').searchParams; } catch (e) { return new URLSearchParams(); }
@@ -188,6 +239,37 @@ const server = http.createServer(function (req, res) {
   }
 
   /* ---------- Сброс лидерборда (только по секретному ключу) ---------- */
+  /* Восстановление топа из облачных сохранений игроков:
+     берём рекорд из state.best + буст и сливаем с текущими записями. */
+  if (urlPath === '/api/admin/rebuild') {
+    const key = urlQuery(req.url).get('key') || '';
+    const secret = process.env.RESET_KEY || 'restore-48f2';
+    if (key !== secret) return json(res, 403, { error: 'bad key' });
+
+    const players = readPlayers();
+    const scores = readScores();
+    let restored = 0;
+    let kept = 0;
+    Object.keys(players).forEach(function (pid) {
+      const p = players[pid];
+      if (!p || !p.state) return;
+      const best = parseInt(p.state.best, 10) || 0;
+      const boost = parseInt(p.state.boost, 10) || 0;
+      const total = best + boost;
+      if (total <= 0) return;
+      const name = p.state.name || p.name || 'Игрок';
+      const prev = scores[pid];
+      if (!prev || total > (parseInt(prev.score, 10) || 0)) {
+        scores[pid] = { id: pid, name: name, score: total, title: p.state.title || '', boosted: boost > 0 ? 1 : 0 };
+        restored++;
+      } else {
+        kept++;
+      }
+    });
+    writeScores(scores);
+    return json(res, 200, { ok: true, restored: restored, kept: kept, total: Object.keys(scores).length });
+  }
+
   if (urlPath === '/api/admin/reset') {
     const key = urlQuery(req.url).get('key') || '';
     const secret = process.env.RESET_KEY || '';
@@ -197,6 +279,16 @@ const server = http.createServer(function (req, res) {
     writeScores({});
     writePlayers({});
     return json(res, 200, { ok: true, cleared: before });
+  }
+
+  if (urlPath === '/api/storage') {
+    return json(res, 200, {
+      dir: DATA_DIR,
+      scores: Object.keys(readScores()).length,
+      players: Object.keys(readPlayers()).length,
+      scoresBackup: Object.keys(readJSON(SCORES_BAK) || {}).length,
+      playersBackup: Object.keys(readJSON(PLAYERS_BAK) || {}).length
+    });
   }
 
   if (urlPath === '/api/top') {
