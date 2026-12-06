@@ -3286,7 +3286,7 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
     el.tapHint.classList.add('hidden');
 
     el.overScore.textContent = game.score;
-    el.overBest.textContent = profile.best;
+    el.overBest.textContent = profile.best + (profile.boost || 0);
     el.overGems.textContent = game.gems;
     el.overGemsTotal.textContent = profile.gems;
     el.overNewBest.classList.toggle('hidden', !game.newBest);
@@ -3569,13 +3569,13 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
   function updateHud() {
     el.hudScore.textContent = game.score;
     el.hudGems.textContent = game.gems;
-    el.hudBest.textContent = profile.best;
+    el.hudBest.textContent = profile.best + (profile.boost || 0);
     el.hudStreak.textContent = game.streak;
     el.streakChip.classList.toggle('hot', game.streak >= 2);
   }
 
   function updateMenuStats() {
-    el.startBest.textContent = profile.best;
+    el.startBest.textContent = profile.best + (profile.boost || 0);
     el.startGems.textContent = profile.gems;
   }
 
@@ -3645,7 +3645,7 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
   /* ==========================================================================
      БУСТ РЕЙТИНГА (за кристаллы)
      ========================================================================== */
-  var BOOST_MAX = 30;
+  var BOOST_MAX = 150;
   var BOOST_PACKS = [
     { add: 3, cost: 4500 },
     { add: 7, cost: 10000 },
@@ -3663,18 +3663,16 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
   }
 
   function ensureBoostWeek() {
-    var wk = weekKey();
-    if (profile.boostWeek !== wk) {
-      profile.boostWeek = wk;
-      profile.boost = 0;
-      save(STORE_KEYS.boostWeek, wk);
-      save(STORE_KEYS.boost, 0);
+    // буст больше не сгорает раз в неделю — он покупается навсегда
+    if (!profile.boostWeek) {
+      profile.boostWeek = weekKey();
+      save(STORE_KEYS.boostWeek, profile.boostWeek);
     }
   }
 
   function renderBoost() {
     ensureBoostWeek();
-    if (el.boostLeft) el.boostLeft.textContent = Math.max(0, BOOST_MAX - profile.boost);
+    if (el.boostLeft) el.boostLeft.textContent = Math.max(0, BOOST_MAX - (profile.boost || 0));
     for (var i = 0; i < BOOST_PACKS.length; i++) {
       var b = el['boostBtn' + i];
       if (!b) continue;
@@ -3688,7 +3686,7 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
     ensureBoostWeek();
     var p = BOOST_PACKS[i];
     if (!p) return;
-    if (profile.boost + p.add > BOOST_MAX) { showToast('Максимум +' + BOOST_MAX + ' за неделю'); return; }
+    if (profile.boost + p.add > BOOST_MAX) { showToast('Максимум +' + BOOST_MAX + ' буста'); return; }
     if (profile.gems < p.cost) { showToast('Нужно ' + p.cost + ' ◆'); return; }
     profile.gems -= p.cost;
     profile.boost += p.add;

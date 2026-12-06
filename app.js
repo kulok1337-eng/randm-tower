@@ -208,6 +208,26 @@ const server = http.createServer(function (req, res) {
     const players = readPlayers();
     const mine = players[String(user.id)];
     if (!mine || !mine.state) return json(res, 200, { state: null, updatedAt: 0 });
+
+    // выравниваем: если в топе рейтинг выше, чем рекорд+буст,
+    // разницу записываем в буст (топ не понижаем, цифры сходятся)
+    try {
+      const scores = readScores();
+      const row = scores[String(user.id)];
+      if (row) {
+        const best = parseInt(mine.state.best, 10) || 0;
+        let boost = parseInt(mine.state.boost, 10) || 0;
+        const gap = (parseInt(row.score, 10) || 0) - (best + boost);
+        if (gap > 0) {
+          boost = Math.min(150, boost + gap);
+          mine.state.boost = boost;
+          mine.updatedAt = Date.now();
+          players[String(user.id)] = mine;
+          writePlayers(players);
+        }
+      }
+    } catch (e) { /* ignore */ }
+
     return json(res, 200, { state: mine.state, updatedAt: mine.updatedAt || 0 });
   }
 
@@ -239,6 +259,36 @@ const server = http.createServer(function (req, res) {
   }
 
   /* ---------- Сброс лидерборда (только по секретному ключу) ---------- */
+  /* Начислить буст игроку вручную (компенсация).
+     /api/admin/grant?key=...&id=...&boost=15 */
+  if (urlPath === '/api/admin/grant') {
+    const q = urlQuery(req.url);
+    const key = q.get('key') || '';
+    const secret = process.env.RESET_KEY || 'restore-48f2';
+    if (key !== secret) return json(res, 403, { error: 'bad key' });
+
+    const id = String(q.get('id') || '');
+    const add = Math.max(0, Math.min(150, parseInt(q.get('boost'), 10) || 0));
+    if (!id || !add) return json(res, 400, { error: 'need id and boost' });
+
+    const players = readPlayers();
+    const scores = readScores();
+    const p = players[id] || { id: id, name: 'Игрок', gems: 0 };
+    p.state = p.state || {};
+    const boost = (parseInt(p.state.boost, 10) || 0) + add;
+    p.state.boost = boost;
+    p.boosted = 1;
+    players[id] = p;
+
+    const best = parseInt(p.state.best, 10) || (scores[id] ? scores[id].score : 0) || 0;
+    const total = best + boost;
+    scores[id] = { id: id, name: p.state.name || p.name || 'Игрок', score: total, title: p.state.title || '', boosted: 1 };
+
+    writePlayers(players);
+    writeScores(scores);
+    return json(res, 200, { ok: true, id: id, boost: boost, score: total });
+  }
+
   /* Восстановление топа из облачных сохранений игроков:
      берём рекорд из state.best + буст и сливаем с текущими записями. */
   if (urlPath === '/api/admin/rebuild') {
