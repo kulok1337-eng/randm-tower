@@ -112,6 +112,24 @@ try {
   if (pl && Object.keys(pl).length) fs.writeFileSync(PLAYERS_BAK, JSON.stringify(pl));
 } catch (e) { /* ignore */ }
 
+const BLOCKED_FILE = path.join(DATA_DIR, 'blocked.json');
+
+function readBlocked() {
+  try {
+    const arr = JSON.parse(fs.readFileSync(BLOCKED_FILE, 'utf8'));
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) { return []; }
+}
+
+function writeBlocked(arr) {
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(BLOCKED_FILE, JSON.stringify(arr));
+  } catch (e) { /* ignore */ }
+}
+
+function isBlocked(id) { return readBlocked().indexOf(String(id)) >= 0; }
+
 function urlQuery(url) {
   try { return new URL(url, 'http://localhost').searchParams; } catch (e) { return new URLSearchParams(); }
 }
@@ -239,6 +257,7 @@ const server = http.createServer(function (req, res) {
       if (!user) return json(res, 403, { error: 'bad signature' });
 
       const id = String(user.id);
+      if (isBlocked(id)) return json(res, 200, { ok: true, state: null, updatedAt: 0 });
       const name = user.username ? '@' + user.username
         : [user.first_name, user.last_name].filter(Boolean).join(' ') || 'Игрок';
       const players = readPlayers();
@@ -247,6 +266,10 @@ const server = http.createServer(function (req, res) {
       const st = body.state;
       if (!st || typeof st !== 'object') return json(res, 400, { error: 'no state' });
       st.gems = Math.max(0, Math.min(1e9, parseInt(st.gems, 10) || 0));
+      // защита: купленный буст и старую разницу меняет только сервер
+      const prevState = (players[id] && players[id].state) || {};
+      st.boost = Math.max(0, Math.min(150, parseInt(prevState.boost, 10) || 0));
+      st.bonus = Math.max(0, parseInt(prevState.bonus, 10) || 0);
 
       mine.state = st;
       mine.gems = st.gems;
@@ -259,6 +282,29 @@ const server = http.createServer(function (req, res) {
   }
 
   /* ---------- Сброс лидерборда (только по секретному ключу) ---------- */
+  /* Удалить игрока из топа и заблокировать: /api/admin/remove?key=...&id=... */
+  if (urlPath === '/api/admin/remove') {
+    const q = urlQuery(req.url);
+    const secret = process.env.RESET_KEY || 'restore-48f2';
+    if ((q.get('key') || '') !== secret) return json(res, 403, { error: 'bad key' });
+    const id = String(q.get('id') || '');
+    if (!id) return json(res, 400, { error: 'no id' });
+
+    const scores = readScores();
+    delete scores[id];
+    writeScores(scores);
+
+    const players = readPlayers();
+    delete players[id];
+    writePlayers(players);
+
+    const blocked = readBlocked();
+    if (blocked.indexOf(id) < 0) blocked.push(id);
+    writeBlocked(blocked);
+
+    return json(res, 200, { ok: true, removed: id, blocked: blocked.length });
+  }
+
   /* Привести рейтинг в порядок: купленный буст -> 0, разница уходит в bonus.
      /api/admin/normalize?key=...  (или &id=... для одного игрока) */
   if (urlPath === '/api/admin/normalize') {
@@ -427,12 +473,23 @@ const server = http.createServer(function (req, res) {
       if (!user && BOT_TOKEN) return json(res, 403, { error: 'bad signature' });
 
       const id = user && user.id ? String(user.id) : 'local';
+      if (isBlocked(id)) return json(res, 200, { ok: true });
       const name = user
         ? (user.username ? '@' + user.username
           : [user.first_name, user.last_name].filter(Boolean).join(' ') || 'Игрок')
         : 'Игрок';
 
-      const score = Math.max(0, Math.min(10000, parseInt(body.score, 10) || 0));
+      let score = Math.max(0, Math.min(10000, parseInt(body.score, 10) || 0));
+      // не даём завысить рейтинг: максимум = рекорд + буст + bonus (по данным сервера)
+      try {
+        const pl = readPlayers()[id];
+        if (pl && pl.state) {
+          const cap = (parseInt(pl.state.best, 10) || 0) +
+                      (parseInt(pl.state.boost, 10) || 0) +
+                      (parseInt(pl.state.bonus, 10) || 0);
+          if (cap > 0 && score > cap) score = cap;
+        }
+      } catch (e) { /* ignore */ }
       const title = String(body.title || '').slice(0, 24);
       const boosted = body.boosted ? 1 : 0;
       const scores = readScores();
