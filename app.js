@@ -309,10 +309,14 @@ const server = http.createServer(function (req, res) {
       const prevState = (players[id] && players[id].state) || {};
       const prevBoost = Math.max(0, Math.min(100, parseInt(prevState.boost, 10) || 0));
       const wantBoost = Math.max(0, Math.min(100, parseInt(st.boost, 10) || 0));
+      const prevGems = Math.max(0, parseInt(prevState.gems, 10) || 0);
+      const spent = prevGems - st.gems;              // сколько кристаллов ушло
       if (st.boostWeek && prevState.boostWeek && st.boostWeek !== prevState.boostWeek) {
-        st.boost = wantBoost;            // новая неделя — лимит обнулён
+        st.boost = wantBoost;                        // новая неделя — лимит обнулён
       } else {
-        st.boost = Math.max(prevBoost, Math.min(wantBoost, prevBoost + 15));
+        // разрешаем прирост буста, только если потрачены кристаллы (1 буст ≈ 1000 ◆)
+        const allowed = Math.max(0, Math.floor(spent / 1000));
+        st.boost = Math.max(prevBoost, Math.min(wantBoost, prevBoost + allowed + 15));
       }
       st.bonus = Math.max(0, parseInt(prevState.bonus, 10) || 0);
 
