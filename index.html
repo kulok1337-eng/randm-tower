@@ -1141,7 +1141,7 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
       <ol id="boardList" class="board-list"></ol>
 
       <div class="boost-box">
-        <div class="boost-title">⚡ Буст рейтинга <span class="boost-left">куплено <b id="boostCur">0</b> из <b id="boostLeft">150</b></span></div>
+        <div class="boost-title">⚡ Буст рейтинга <span class="boost-left">куплено <b id="boostCur">0</b> из <b id="boostLeft">100</b></span></div>
         <button id="boostBtn0" class="btn btn-ghost boost-btn">+10 этажей — 200 ◆</button>
         <button id="boostBtn1" class="btn btn-ghost boost-btn">+50 этажей — 800 ◆</button>
         <button id="boostBtn2" class="btn btn-ghost boost-btn">+150 этажей — 2000 ◆</button>
@@ -1881,6 +1881,7 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
             updateSkinUI();
           }
           window.__cloudLoaded = true;
+          ensureBoostWeek();
           // рекорд мог быть выше серверной записи (например, после чистки топа)
           setTimeout(function () {
             ensureBoostWeek();
@@ -3652,7 +3653,7 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
   /* ==========================================================================
      БУСТ РЕЙТИНГА (за кристаллы)
      ========================================================================== */
-  var BOOST_MAX = 150;
+  var BOOST_MAX = 100;
   var BOOST_PACKS = [
     { add: 3, cost: 4500 },
     { add: 7, cost: 10000 },
@@ -3670,10 +3671,13 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
   }
 
   function ensureBoostWeek() {
-    // буст больше не сгорает раз в неделю — он покупается навсегда
-    if (!profile.boostWeek) {
-      profile.boostWeek = weekKey();
-      save(STORE_KEYS.boostWeek, profile.boostWeek);
+    var wk = weekKey();
+    if (profile.boostWeek !== wk) {
+      profile.boostWeek = wk;
+      profile.boost = 0;
+      save(STORE_KEYS.boostWeek, wk);
+      save(STORE_KEYS.boost, 0);
+      pushStateSoon();
     }
   }
 
@@ -3736,6 +3740,150 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
     save(STORE_KEYS.boost, profile.boost);
     recordLocalScore(total, true);
     applyResult(profile.gems, profile.boost, total);
+  }
+
+  /* ==========================================================================
+     БАНКА ОГУРЦОВ
+     ========================================================================== */
+  function jarRate() { return JAR_RATE_BASE + (profile.up.rate || 0); }
+  function jarCapH() { return JAR_CAP_BASE + (profile.up.cap || 0) * 4; }
+  function jarCount() { return profile.jarSkins.length; }
+
+  function jarPending() {
+    var n = jarCount();
+    if (!n || !profile.jarAt) return 0;
+    var hours = Math.min((Date.now() - profile.jarAt) / 3600000, jarCapH());
+    return Math.floor(hours * jarRate() * n);
+  }
+
+  function addPickle(skinId) {
+    profile.jarSkins.push(skinId || 'classic');
+    profile.jar = profile.jarSkins.length;
+    saveJSON(STORE_KEYS.jarSkins, profile.jarSkins);
+    save(STORE_KEYS.jar, profile.jar);
+    if (!profile.jarAt) {
+      profile.jarAt = Date.now();
+      save(STORE_KEYS.jarAt, profile.jarAt);
+    }
+    refreshJarBadge();
+    return true;
+  }
+
+  function claimJar() {
+    var pending = jarPending();
+    if (pending <= 0) return 0;
+    profile.gems += pending;
+    profile.jarAt = Date.now();
+    profile.stats.claimed = (profile.stats.claimed || 0) + 1;
+    save(STORE_KEYS.gems, profile.gems);
+    save(STORE_KEYS.jarAt, profile.jarAt);
+    saveJSON(STORE_KEYS.stats, profile.stats);
+    updateMenuStats();
+    updateSkinUI();
+    return pending;
+  }
+
+  var JAR_MODELS = ['cosmic', 'gold', 'ice', 'robot', 'magma', 'rich'];
+  function jarSkinImg(index) {
+    return 'jar-' + JAR_MODELS[index % JAR_MODELS.length] + '.png?v=1';
+  }
+
+  function renderJar() {
+    if (!el.jarGrid) return;
+    var n = jarCount();
+    el.jarCount.textContent = n;
+    if (el.jarCap) el.jarCap.textContent = '∞';
+    el.jarPending.textContent = jarPending();
+    el.jarRate.textContent = jarRate() * n;
+    if (el.jarRateOne) el.jarRateOne.textContent = jarRate();
+    if (el.jarCapH) el.jarCapH.textContent = jarCapH();
+    if (el.jarRateLvl) el.jarRateLvl.textContent = profile.up.rate;
+    if (el.jarCapLvl) el.jarCapLvl.textContent = profile.up.cap;
+    if (el.btnUpRate) {
+      el.btnUpRate.textContent = profile.up.rate >= UP_MAX
+        ? 'Скорость: МАКС'
+        : 'Скорость +1 ◆/ч — ' + (UP_RATE_COST * (profile.up.rate + 1)) + ' ◆';
+      el.btnUpRate.disabled = profile.up.rate >= UP_MAX;
+    }
+    if (el.btnUpCap) {
+      el.btnUpCap.textContent = profile.up.cap >= UP_MAX
+        ? 'Накопление: МАКС'
+        : 'Накопление +4 ч — ' + (UP_CAP_COST * (profile.up.cap + 1)) + ' ◆';
+      el.btnUpCap.disabled = profile.up.cap >= UP_MAX;
+    }
+
+    el.jarGrid.innerHTML = '';
+    var cells = Math.max(12, Math.min(n, 24));
+    for (var i = 0; i < cells; i++) {
+      var cell = document.createElement('div');
+      cell.className = 'jar-cell' + (i < n ? ' full' : '');
+      if (i < n) {
+        var img = document.createElement('img');
+        img.alt = '';
+        img.onerror = function () { this.onerror = null; this.src = 'jar-pickle.png?v=2'; };
+        img.src = jarSkinImg(i);
+        img.alt = '';
+        cell.appendChild(img);
+      }
+      el.jarGrid.appendChild(cell);
+    }
+    if (el.jarMore) {
+      el.jarMore.textContent = n > 24 ? '+ ещё ' + (n - 24) : '';
+    }
+  }
+
+  function buyUpRate() {
+    if (profile.up.rate >= UP_MAX) return;
+    var cost = UP_RATE_COST * (profile.up.rate + 1);
+    if (profile.gems < cost) { showToast('Нужно ' + cost + ' ◆'); return; }
+    profile.gems -= cost;
+    profile.up.rate++;
+    save(STORE_KEYS.gems, profile.gems);
+    saveJSON(STORE_KEYS.up, profile.up);
+    updateMenuStats(); updateSkinUI(); renderJar();
+    showToast('Скорость банки: +1 ◆/ч');
+  }
+
+  function buyUpCap() {
+    if (profile.up.cap >= UP_MAX) return;
+    var cost = UP_CAP_COST * (profile.up.cap + 1);
+    if (profile.gems < cost) { showToast('Нужно ' + cost + ' ◆'); return; }
+    profile.gems -= cost;
+    profile.up.cap++;
+    save(STORE_KEYS.gems, profile.gems);
+    saveJSON(STORE_KEYS.up, profile.up);
+    updateMenuStats(); updateSkinUI(); renderJar();
+    showToast('Накопление: +4 часа');
+  }
+
+  var jarPopTimer = null;
+  function showJarPop(text) {
+    if (!el.jarPop) return;
+    var label = el.jarPop.querySelector('.jar-pop-text');
+    if (label) label.textContent = text || 'В БАНКУ!';
+    el.jarPop.classList.remove('hidden', 'play');
+    void el.jarPop.offsetWidth;
+    el.jarPop.classList.add('play');
+    if (jarPopTimer) clearTimeout(jarPopTimer);
+    jarPopTimer = setTimeout(function () {
+      el.jarPop.classList.add('hidden');
+      el.jarPop.classList.remove('play');
+    }, 1800);
+    SFX.perfect();
+  }
+
+  function refreshJarBadge() {
+    if (!el.jarBadge) return;
+    el.jarBadge.classList.toggle('hidden', jarPending() < 1);
+  }
+
+  function openJar() {
+    game.state = STATE.JAR;
+    el.hud.classList.add('hidden');
+    el.tapHint.classList.add('hidden');
+    renderJar();
+    refreshJarBadge();
+    showScreen(el.screenJar);
   }
 
   function buyUpRate() {

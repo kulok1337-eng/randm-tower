@@ -239,7 +239,7 @@ const server = http.createServer(function (req, res) {
 
       const gems = parseInt(p.state.gems, 10) || 0;
       let boost = parseInt(p.state.boost, 10) || 0;
-      if (boost + add > 150) return json(res, 400, { error: 'boost max' });
+      if (boost + add > 100) return json(res, 400, { error: 'boost max' });
       if (gems < COST[add]) return json(res, 400, { error: 'not enough gems' });
 
       p.state.gems = gems - COST[add];
@@ -307,10 +307,13 @@ const server = http.createServer(function (req, res) {
       st.gems = Math.max(0, Math.min(1e9, parseInt(st.gems, 10) || 0));
       // защита: купленный буст и старую разницу меняет только сервер
       const prevState = (players[id] && players[id].state) || {};
-      const prevBoost = Math.max(0, Math.min(150, parseInt(prevState.boost, 10) || 0));
-      const wantBoost = Math.max(0, Math.min(150, parseInt(st.boost, 10) || 0));
-      // разрешаем докупать: не меньше прежнего и не больше +15 за одно сохранение
-      st.boost = Math.max(prevBoost, Math.min(wantBoost, prevBoost + 15));
+      const prevBoost = Math.max(0, Math.min(100, parseInt(prevState.boost, 10) || 0));
+      const wantBoost = Math.max(0, Math.min(100, parseInt(st.boost, 10) || 0));
+      if (st.boostWeek && prevState.boostWeek && st.boostWeek !== prevState.boostWeek) {
+        st.boost = wantBoost;            // новая неделя — лимит обнулён
+      } else {
+        st.boost = Math.max(prevBoost, Math.min(wantBoost, prevBoost + 15));
+      }
       st.bonus = Math.max(0, parseInt(prevState.bonus, 10) || 0);
 
       mine.state = st;
