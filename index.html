@@ -1799,8 +1799,9 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
         streak: Math.max(profile.daily.streak || 0, parseInt(st.daily.streak, 10) || 0)
       };
     }
-    profile.boost = Math.max(profile.boost || 0, parseInt(st.boost, 10) || 0);
-    profile.bonus = Math.max(profile.bonus || 0, parseInt(st.bonus, 10) || 0);
+    // сервер — источник правды по купленному бусту (без двойного счёта)
+    if (typeof st.boost === 'number') profile.boost = parseInt(st.boost, 10) || 0;
+    if (typeof st.bonus === 'number') profile.bonus = parseInt(st.bonus, 10) || 0;
     if (st.boostWeek) profile.boostWeek = st.boostWeek;
     if (st.tasks && typeof st.tasks === 'object') {
       tasksState = st.tasks;
@@ -3693,122 +3694,48 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
     ensureBoostWeek();
     var p = BOOST_PACKS[i];
     if (!p) return;
-    if (profile.boost + p.add > BOOST_MAX) { showToast('Максимум +' + BOOST_MAX + ' буста'); return; }
+    if ((profile.boost || 0) + p.add > BOOST_MAX) { showToast('Максимум +' + BOOST_MAX + ' буста'); return; }
     if (profile.gems < p.cost) { showToast('Нужно ' + p.cost + ' ◆'); return; }
+
+    function applyResult(gems, boost, total) {
+      profile.gems = gems;
+      profile.boost = boost;
+      save(STORE_KEYS.gems, profile.gems);
+      save(STORE_KEYS.boost, profile.boost);
+      pushStateSoon();
+      updateMenuStats();
+      updateSkinUI();
+      renderBoost();
+      if (typeof total === 'number') {
+        recordLocalScore(total, true);
+        renderBoard(leaderboard.rows, leaderboard.remote);
+      }
+      showToast('Буст +' + p.add + ' к рейтингу');
+    }
+
+    // на сервере — чтобы покупка не терялась и её нельзя было накрутить
+    if (LEADERBOARD_API && tg) {
+      fetch(LEADERBOARD_API + '/boost', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ initData: tg.initData, pack: p.add })
+      }).then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (res) {
+          if (res && res.ok) applyResult(res.gems, res.boost, res.score);
+          else showToast('Не удалось купить, попробуй ещё раз');
+        })
+        ['catch'](function () { showToast('Нет связи с сервером'); });
+      return;
+    }
+
+    // офлайн-режим
     profile.gems -= p.cost;
-    profile.boost += p.add;
-    pushStateSoon();
+    profile.boost = (profile.boost || 0) + p.add;
+    var total = profile.best + profile.boost + (profile.bonus || 0);
     save(STORE_KEYS.gems, profile.gems);
     save(STORE_KEYS.boost, profile.boost);
-    save(STORE_KEYS.boostWeek, profile.boostWeek);
-
-    var total = profile.best + (profile.boost || 0) + (profile.bonus || 0);
     recordLocalScore(total, true);
-    submitRemoteScore(total, true);
-    updateMenuStats();
-    updateSkinUI();
-    renderBoost();
-    renderBoard(leaderboard.rows, leaderboard.remote);
-    showToast('Буст +' + p.add + ' к рейтингу');
-  }
-
-  /* ==========================================================================
-     БАНКА ОГУРЦОВ
-     ========================================================================== */
-  function jarRate() { return JAR_RATE_BASE + (profile.up.rate || 0); }
-  function jarCapH() { return JAR_CAP_BASE + (profile.up.cap || 0) * 4; }
-  function jarCount() { return profile.jarSkins.length; }
-
-  function jarPending() {
-    var n = jarCount();
-    if (!n || !profile.jarAt) return 0;
-    var hours = Math.min((Date.now() - profile.jarAt) / 3600000, jarCapH());
-    return Math.floor(hours * jarRate() * n);
-  }
-
-  function addPickle(skinId) {
-    profile.jarSkins.push(skinId || 'classic');
-    profile.jar = profile.jarSkins.length;
-    saveJSON(STORE_KEYS.jarSkins, profile.jarSkins);
-    save(STORE_KEYS.jar, profile.jar);
-    if (!profile.jarAt) {
-      profile.jarAt = Date.now();
-      save(STORE_KEYS.jarAt, profile.jarAt);
-    }
-    refreshJarBadge();
-    return true;
-  }
-
-  function claimJar() {
-    var pending = jarPending();
-    if (pending <= 0) return 0;
-    profile.gems += pending;
-    profile.jarAt = Date.now();
-    profile.stats.claimed = (profile.stats.claimed || 0) + 1;
-    pushStateSoon();
-    save(STORE_KEYS.gems, profile.gems);
-    save(STORE_KEYS.jarAt, profile.jarAt);
-    saveJSON(STORE_KEYS.stats, profile.stats);
-    updateMenuStats();
-    updateSkinUI();
-    return pending;
-  }
-
-  // в банке используются только эти шесть моделей, по кругу
-  var JAR_MODELS = ['cosmic', 'gold', 'ice', 'robot', 'magma', 'rich'];
-  function jarSkinImg(index) {
-    return 'jar-' + JAR_MODELS[index % JAR_MODELS.length] + '.png?v=1';
-  }
-
-  function renderJar() {
-    if (!el.jarGrid) return;
-    var n = jarCount();
-    el.jarCount.textContent = n;
-    if (el.jarCap) el.jarCap.textContent = '∞';
-    el.jarPending.textContent = jarPending();
-    el.jarRate.textContent = jarRate() * n;
-    if (el.jarRateOne) el.jarRateOne.textContent = jarRate();
-    if (el.jarCapH) el.jarCapH.textContent = jarCapH();
-    if (el.jarRateLvl) el.jarRateLvl.textContent = profile.up.rate;
-    if (el.jarCapLvl) el.jarCapLvl.textContent = profile.up.cap;
-    if (el.btnUpRate) {
-      el.btnUpRate.textContent = profile.up.rate >= UP_MAX
-        ? 'Скорость: МАКС'
-        : 'Скорость +1 ◆/ч — ' + (UP_RATE_COST * (profile.up.rate + 1)) + ' ◆';
-      el.btnUpRate.disabled = profile.up.rate >= UP_MAX;
-    }
-    if (el.btnUpCap) {
-      el.btnUpCap.textContent = profile.up.cap >= UP_MAX
-        ? 'Накопление: МАКС'
-        : 'Накопление +4 ч — ' + (UP_CAP_COST * (profile.up.cap + 1)) + ' ◆';
-      el.btnUpCap.disabled = profile.up.cap >= UP_MAX;
-    }
-
-    el.jarGrid.innerHTML = '';
-    var cells = Math.max(12, Math.min(n, 24));
-    for (var i = 0; i < cells; i++) {
-      var cell = document.createElement('div');
-      cell.className = 'jar-cell' + (i < n ? ' full' : '');
-      if (i < n) {
-        var img = document.createElement('img');
-        img.alt = '';
-        img.onerror = function () {
-          if (this.dataset.fb === '2') {
-            this.onerror = null;
-            this.src = 'classic.png?v=3';
-            return;
-          }
-          this.dataset.fb = '2';
-          this.src = 'jar-pickle.png?v=2';
-        };
-        img.src = jarSkinImg(i);
-        cell.appendChild(img);
-      }
-      el.jarGrid.appendChild(cell);
-    }
-    if (el.jarMore) {
-      el.jarMore.textContent = n > 24 ? '+ ещё ' + (n - 24) : '';
-    }
+    applyResult(profile.gems, profile.boost, total);
   }
 
   function buyUpRate() {

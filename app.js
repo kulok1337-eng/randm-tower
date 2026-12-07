@@ -220,6 +220,45 @@ const server = http.createServer(function (req, res) {
     return user;
   }
 
+  /* Покупка буста на сервере: /api/boost {initData, pack: 3|7|15} */
+  if (urlPath === '/api/boost' && req.method === 'POST') {
+    return readBody(req, function (raw) {
+      let body = {};
+      try { body = JSON.parse(raw || '{}'); } catch (e) { return json(res, 400, { error: 'bad json' }); }
+      const user = stateUser(req, body);
+      if (!user) return json(res, 403, { error: 'bad signature' });
+
+      const COST = { 3: 4500, 7: 10000, 15: 15000 };
+      const add = parseInt(body.pack, 10) || 0;
+      if (!COST[add]) return json(res, 400, { error: 'bad pack' });
+
+      const id = String(user.id);
+      const players = readPlayers();
+      const p = players[id];
+      if (!p || !p.state) return json(res, 404, { error: 'no state' });
+
+      const gems = parseInt(p.state.gems, 10) || 0;
+      let boost = parseInt(p.state.boost, 10) || 0;
+      if (boost + add > 150) return json(res, 400, { error: 'boost max' });
+      if (gems < COST[add]) return json(res, 400, { error: 'not enough gems' });
+
+      p.state.gems = gems - COST[add];
+      p.state.boost = boost + add;
+      p.updatedAt = Date.now();
+      players[id] = p;
+      writePlayers(players);
+
+      const scores = readScores();
+      const best = parseInt(p.state.best, 10) || 0;
+      const bonus = parseInt(p.state.bonus, 10) || 0;
+      const total = best + p.state.boost + bonus;
+      scores[id] = { id: id, name: p.name || 'Игрок', score: total, title: p.state.title || '', boosted: 1 };
+      writeScores(scores);
+
+      return json(res, 200, { ok: true, gems: p.state.gems, boost: p.state.boost, score: total });
+    });
+  }
+
   if (urlPath === '/api/state' && req.method === 'GET') {
     const user = stateUser(req, null);
     if (!user) return json(res, 403, { error: 'bad signature' });
@@ -268,11 +307,24 @@ const server = http.createServer(function (req, res) {
       st.gems = Math.max(0, Math.min(1e9, parseInt(st.gems, 10) || 0));
       // защита: купленный буст и старую разницу меняет только сервер
       const prevState = (players[id] && players[id].state) || {};
-      st.boost = Math.max(0, Math.min(150, parseInt(prevState.boost, 10) || 0));
+      const prevBoost = Math.max(0, Math.min(150, parseInt(prevState.boost, 10) || 0));
+      const wantBoost = Math.max(0, Math.min(150, parseInt(st.boost, 10) || 0));
+      // разрешаем докупать: не меньше прежнего и не больше +15 за одно сохранение
+      st.boost = Math.max(prevBoost, Math.min(wantBoost, prevBoost + 15));
       st.bonus = Math.max(0, parseInt(prevState.bonus, 10) || 0);
 
       mine.state = st;
       mine.gems = st.gems;
+      try {
+        const scores = readScores();
+        const best = parseInt(st.best, 10) || 0;
+        const total = best + (parseInt(st.boost, 10) || 0) + (parseInt(st.bonus, 10) || 0);
+        const prev = scores[id];
+        if (total > 0 && (!prev || total > (parseInt(prev.score, 10) || 0))) {
+          scores[id] = { id: id, name: name, score: total, title: st.title || '', boosted: (parseInt(st.boost, 10) || 0) + (parseInt(st.bonus, 10) || 0) > 0 ? 1 : 0 };
+          writeScores(scores);
+        }
+      } catch (e) { /* ignore */ }
       mine.updatedAt = Date.now();
       mine.name = name;
       players[id] = mine;
@@ -358,6 +410,7 @@ const server = http.createServer(function (req, res) {
     const players = readPlayers();
     const p = players[id];
     if (!p || !p.state) return json(res, 404, { error: 'no player' });
+    if (q.get('best') !== null) p.state.best = Math.max(0, Math.min(10000, parseInt(q.get('best'), 10) || 0));
     if (q.get('boost') !== null) p.state.boost = Math.max(0, Math.min(150, parseInt(q.get('boost'), 10) || 0));
     if (q.get('bonus') !== null) p.state.bonus = Math.max(0, parseInt(q.get('bonus'), 10) || 0);
     players[id] = p;
