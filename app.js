@@ -53,6 +53,14 @@ const SCORES_FILE = path.join(DATA_DIR, 'scores.json');
 const SCORES_BAK = path.join(DATA_DIR, 'scores.backup.json');
 const TOP_LIMIT = 1000;
 
+/* цены скинов — для проверки трат */
+const SKIN_PRICES = {
+  mint: 250, ice: 570, chili: 1030, gold: 2125, cosmic: 3310,
+  robot: 4250, magma: 5625, rich: 7000, cyber: 8500, viking: 9500,
+  zombie: 10500, samurai: 12000, toxic: 13000
+};
+
+
 function readJSON(file) {
   try {
     const raw = fs.readFileSync(file, 'utf8');
@@ -320,6 +328,31 @@ const server = http.createServer(function (req, res) {
       }
       st.bonus = Math.max(0, parseInt(prevState.bonus, 10) || 0);
 
+      // рекорд и статистика не могут уменьшиться при сохранении с другого устройства
+      st.best = Math.max(parseInt(prevState.best, 10) || 0, parseInt(st.best, 10) || 0);
+      if (prevState.stats && st.stats) {
+        ['floors', 'perfects', 'runs', 'claimed'].forEach(function (k) {
+          st.stats[k] = Math.max(parseInt(prevState.stats[k], 10) || 0, parseInt(st.stats[k], 10) || 0);
+        });
+      }
+      st.refCount = Math.max(parseInt(prevState.refCount, 10) || 0, parseInt(st.refCount, 10) || 0);
+      st.refEarned = Math.max(parseInt(prevState.refEarned, 10) || 0, parseInt(st.refEarned, 10) || 0);
+      // кристаллы не могут исчезнуть: уменьшение только на реальные покупки
+      try {
+        const prevGems = parseInt(prevState.gems, 10) || 0;
+        const prevOwned = Array.isArray(prevState.owned) ? prevState.owned : [];
+        const newOwned = Array.isArray(st.owned) ? st.owned : [];
+        let spentOnSkins = 0;
+        newOwned.forEach(function (sid) {
+          if (prevOwned.indexOf(sid) < 0) spentOnSkins += SKIN_PRICES[sid] || 0;
+        });
+        const boostInc = Math.max(0, (parseInt(st.boost, 10) || 0) - (parseInt(prevState.boost, 10) || 0));
+        const allowedSpend = spentOnSkins + boostInc * 1600;
+        let gems = Math.max(0, parseInt(st.gems, 10) || 0);
+        if (gems < prevGems - allowedSpend) gems = Math.max(0, prevGems - allowedSpend);
+        if (gems > prevGems + 5000) gems = prevGems + 5000;
+        st.gems = gems;
+      } catch (e) { /* ignore */ }
       mine.state = st;
       mine.gems = st.gems;
       try {
@@ -341,6 +374,26 @@ const server = http.createServer(function (req, res) {
   }
 
   /* ---------- Сброс лидерборда (только по секретному ключу) ---------- */
+  /* Число приглашённых: /api/admin/ref?key=...&id=...&count=16 */
+  if (urlPath === '/api/admin/ref') {
+    const q = urlQuery(req.url);
+    const secret = process.env.RESET_KEY || 'restore-48f2';
+    if ((q.get('key') || '') !== secret) return json(res, 403, { error: 'bad key' });
+    const id = String(q.get('id') || '');
+    const count = Math.max(0, parseInt(q.get('count'), 10) || 0);
+    const players = readPlayers();
+    const p = players[id];
+    if (!p) return json(res, 404, { error: 'no player' });
+    p.invited = count;
+    p.state = p.state || {};
+    p.state.refCount = count;
+    p.state.refEarned = count * REF_BONUS;
+    p.updatedAt = Date.now();
+    players[id] = p;
+    writePlayers(players);
+    return json(res, 200, { ok: true, id: id, invited: count, earned: count * REF_BONUS });
+  }
+
   /* Удалить игрока из топа и заблокировать: /api/admin/remove?key=...&id=... */
   if (urlPath === '/api/admin/remove') {
     const q = urlQuery(req.url);
