@@ -53,6 +53,16 @@ const SCORES_FILE = path.join(DATA_DIR, 'scores.json');
 const SCORES_BAK = path.join(DATA_DIR, 'scores.backup.json');
 const TOP_LIMIT = 1000;
 
+function isoWeekKey(d) {
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const day = (t.getUTCDay() + 6) % 7;
+  t.setUTCDate(t.getUTCDate() - day + 3);
+  const first = new Date(Date.UTC(t.getUTCFullYear(), 0, 4));
+  const week = 1 + Math.round(((t - first) / 86400000 - 3 + ((first.getUTCDay() + 6) % 7)) / 7);
+  return t.getUTCFullYear() + '-W' + week;
+}
+
+
 /* цены скинов — для проверки трат */
 const SKIN_PRICES = {
   mint: 250, ice: 570, chili: 1030, gold: 2125, cosmic: 3310,
@@ -247,11 +257,16 @@ const server = http.createServer(function (req, res) {
 
       const gems = parseInt(p.state.gems, 10) || 0;
       let boost = parseInt(p.state.boost, 10) || 0;
-      if (boost + add > 100) return json(res, 400, { error: 'boost max' });
+      const wk = isoWeekKey(new Date());
+      let used = (p.state.boostWeek === wk) ? (parseInt(p.state.boostWeekUsed, 10) || 0) : 0;
+      if (used + add > 100) return json(res, 400, { error: 'week limit' });
+      if (boost + add > 500) return json(res, 400, { error: 'boost max' });
       if (gems < COST[add]) return json(res, 400, { error: 'not enough gems' });
 
       p.state.gems = gems - COST[add];
       p.state.boost = boost + add;
+      p.state.boostWeek = wk;
+      p.state.boostWeekUsed = used + add;
       p.updatedAt = Date.now();
       players[id] = p;
       writePlayers(players);
@@ -315,17 +330,14 @@ const server = http.createServer(function (req, res) {
       st.gems = Math.max(0, Math.min(1e9, parseInt(st.gems, 10) || 0));
       // защита: купленный буст и старую разницу меняет только сервер
       const prevState = (players[id] && players[id].state) || {};
-      const prevBoost = Math.max(0, Math.min(100, parseInt(prevState.boost, 10) || 0));
-      const wantBoost = Math.max(0, Math.min(100, parseInt(st.boost, 10) || 0));
+      const prevBoost = Math.max(0, Math.min(500, parseInt(prevState.boost, 10) || 0));
+      const wantBoost = Math.max(0, Math.min(500, parseInt(st.boost, 10) || 0));
       const prevGems = Math.max(0, parseInt(prevState.gems, 10) || 0);
       const spent = prevGems - st.gems;              // сколько кристаллов ушло
-      if (st.boostWeek && prevState.boostWeek && st.boostWeek !== prevState.boostWeek) {
-        st.boost = wantBoost;                        // новая неделя — лимит обнулён
-      } else {
-        // разрешаем прирост буста, только если потрачены кристаллы (1 буст ≈ 1000 ◆)
-        const allowed = Math.max(0, Math.floor(spent / 1000));
-        st.boost = Math.max(prevBoost, Math.min(wantBoost, prevBoost + allowed + 15));
-      }
+      // разрешаем прирост буста, только если потрачены кристаллы
+      const allowed = Math.max(0, Math.floor(spent / 1000));
+      st.boost = Math.max(prevBoost, Math.min(wantBoost, prevBoost + allowed + 15));
+      st.boostWeekUsed = Math.max(0, parseInt(prevState.boostWeekUsed, 10) || 0);
       st.bonus = Math.max(0, parseInt(prevState.bonus, 10) || 0);
 
       // рекорд и статистика не могут уменьшиться при сохранении с другого устройства

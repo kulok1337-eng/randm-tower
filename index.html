@@ -1141,7 +1141,7 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
       <ol id="boardList" class="board-list"></ol>
 
       <div class="boost-box">
-        <div class="boost-title">⚡ Буст рейтинга <span class="boost-left">куплено <b id="boostCur">0</b> из <b id="boostLeft">100</b></span></div>
+        <div class="boost-title">⚡ Буст рейтинга <span class="boost-left">куплено <b id="boostCur">0</b> · в неделю можно ещё <b id="boostLeft">100</b></span></div>
         <button id="boostBtn0" class="btn btn-ghost boost-btn">+10 этажей — 200 ◆</button>
         <button id="boostBtn1" class="btn btn-ghost boost-btn">+50 этажей — 800 ◆</button>
         <button id="boostBtn2" class="btn btn-ghost boost-btn">+150 этажей — 2000 ◆</button>
@@ -1648,7 +1648,8 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
     title: 'dragtower.title',
     boost: 'dragtower.boost',
     boostWeek: 'dragtower.boostWeek',
-    bonus: 'dragtower.bonus'
+    bonus: 'dragtower.bonus',
+    boostWeekUsed: 'dragtower.boostWeekUsed'
   };
 
   function loadNum(key, fallback) {
@@ -1705,6 +1706,7 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
       try { return window.localStorage.getItem(STORE_KEYS.boostWeek) || ''; } catch (e) { return ''; }
     })(),
     bonus: loadNum('dragtower.bonus', 0),
+    boostWeekUsed: loadNum('dragtower.boostWeekUsed', 0),
     stats: loadJSON(STORE_KEYS.stats, null) || { floors: 0, perfects: 0, runs: 0, claimed: 0 }
   };
 
@@ -1746,6 +1748,7 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
       daily: profile.daily,
       boost: profile.boost,
       bonus: profile.bonus,
+      boostWeekUsed: profile.boostWeekUsed,
       boostWeek: profile.boostWeek,
       tasks: loadJSON(STORE_KEYS.tasks, null),
       owned: loadJSON(OWNED_KEY, ['classic']),
@@ -1802,6 +1805,7 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
     // сервер — источник правды по купленному бусту (без двойного счёта)
     if (typeof st.boost === 'number') profile.boost = parseInt(st.boost, 10) || 0;
     if (typeof st.bonus === 'number') profile.bonus = parseInt(st.bonus, 10) || 0;
+    if (typeof st.boostWeekUsed === 'number') profile.boostWeekUsed = Math.max(profile.boostWeekUsed || 0, parseInt(st.boostWeekUsed, 10) || 0);
     if (st.boostWeek) profile.boostWeek = st.boostWeek;
     if (st.tasks && typeof st.tasks === 'object') {
       tasksState = st.tasks;
@@ -1828,6 +1832,7 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
     save(STORE_KEYS.boost, profile.boost);
     save(STORE_KEYS.boostWeek, profile.boostWeek);
     save(STORE_KEYS.bonus, profile.bonus);
+    save(STORE_KEYS.boostWeekUsed, profile.boostWeekUsed);
 
     updateMenuStats();
     updateSkinUI();
@@ -3653,7 +3658,8 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
   /* ==========================================================================
      БУСТ РЕЙТИНГА (за кристаллы)
      ========================================================================== */
-  var BOOST_MAX = 100;
+  var BOOST_MAX = 500;
+  var BOOST_WEEK_LIMIT = 100;
   var BOOST_PACKS = [
     { add: 3, cost: 4500 },
     { add: 7, cost: 10000 },
@@ -3673,17 +3679,18 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
   function ensureBoostWeek() {
     var wk = weekKey();
     if (profile.boostWeek !== wk) {
+      // сгорает только недельный лимит покупок, купленный буст остаётся
       profile.boostWeek = wk;
-      profile.boost = 0;
+      profile.boostWeekUsed = 0;
       save(STORE_KEYS.boostWeek, wk);
-      save(STORE_KEYS.boost, 0);
+      save(STORE_KEYS.boostWeekUsed, 0);
       pushStateSoon();
     }
   }
 
   function renderBoost() {
     ensureBoostWeek();
-    if (el.boostLeft) el.boostLeft.textContent = BOOST_MAX;
+    if (el.boostLeft) el.boostLeft.textContent = Math.max(0, BOOST_WEEK_LIMIT - (profile.boostWeekUsed || 0));
     if (el.boostCur) el.boostCur.textContent = profile.boost || 0;
     for (var i = 0; i < BOOST_PACKS.length; i++) {
       var b = el['boostBtn' + i];
@@ -3699,11 +3706,13 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
     var p = BOOST_PACKS[i];
     if (!p) return;
     if ((profile.boost || 0) + p.add > BOOST_MAX) { showToast('Максимум +' + BOOST_MAX + ' буста'); return; }
+    if ((profile.boostWeekUsed || 0) + p.add > BOOST_WEEK_LIMIT) { showToast('Недельный лимит +' + BOOST_WEEK_LIMIT + ' буста'); return; }
     if (profile.gems < p.cost) { showToast('Нужно ' + p.cost + ' ◆'); return; }
 
     function applyResult(gems, boost, total) {
       profile.gems = gems;
       profile.boost = boost;
+      profile.boostWeekUsed = (profile.boostWeekUsed || 0) + p.add;
       save(STORE_KEYS.gems, profile.gems);
       save(STORE_KEYS.boost, profile.boost);
       pushStateSoon();
@@ -3735,6 +3744,7 @@ body.night .boost-title { color: #e9f2f8; }.board-more { width: 100%; margin: 6p
     // офлайн-режим
     profile.gems -= p.cost;
     profile.boost = (profile.boost || 0) + p.add;
+    profile.boostWeekUsed = (profile.boostWeekUsed || 0) + p.add;
     var total = profile.best + profile.boost + (profile.bonus || 0);
     save(STORE_KEYS.gems, profile.gems);
     save(STORE_KEYS.boost, profile.boost);
