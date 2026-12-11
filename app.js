@@ -362,7 +362,12 @@ const server = http.createServer(function (req, res) {
         const allowedSpend = spentOnSkins + boostInc * 1600;
         let gems = Math.max(0, parseInt(st.gems, 10) || 0);
         if (gems < prevGems - allowedSpend) gems = Math.max(0, prevGems - allowedSpend);
-        if (gems > prevGems + 5000) gems = prevGems + 5000;
+        // сбор банки может дать много кристаллов: считаем по числу собранных огурчиков
+        const prevJar = Math.max(0, parseInt(prevState.jar, 10) || 0);
+        const newJar = Math.max(0, parseInt(st.jar, 10) || 0);
+        const claimed = Math.max(0, prevJar - newJar);
+        const growCap = 5000 + claimed * 300;
+        if (gems > prevGems + growCap) gems = prevGems + growCap;
         st.gems = gems;
       } catch (e) { /* ignore */ }
       mine.state = st;
@@ -483,7 +488,12 @@ const server = http.createServer(function (req, res) {
     const p = players[id];
     if (!p || !p.state) return json(res, 404, { error: 'no player' });
     if (q.get('best') !== null) p.state.best = Math.max(0, Math.min(10000, parseInt(q.get('best'), 10) || 0));
-    if (q.get('boost') !== null) p.state.boost = Math.max(0, Math.min(150, parseInt(q.get('boost'), 10) || 0));
+    if (q.get('gems') !== null) p.state.gems = Math.max(0, parseInt(q.get('gems'), 10) || 0);
+    if (q.get('addgems') !== null) p.state.gems = Math.max(0, (parseInt(p.state.gems, 10) || 0) + Math.max(0, parseInt(q.get('addgems'), 10) || 0));
+    if (q.get('used') !== null) p.state.boostWeekUsed = Math.max(0, parseInt(q.get('used'), 10) || 0);
+    if (q.get('jar') !== null) p.state.jar = Math.max(0, parseInt(q.get('jar'), 10) || 0);
+    if (q.get('jarAt') !== null) p.state.jarAt = parseInt(q.get('jarAt'), 10) || 0;
+    if (q.get('boost') !== null) p.state.boost = Math.max(0, Math.min(500, parseInt(q.get('boost'), 10) || 0));
     if (q.get('bonus') !== null) p.state.bonus = Math.max(0, parseInt(q.get('bonus'), 10) || 0);
     players[id] = p;
     writePlayers(players);
@@ -505,7 +515,7 @@ const server = http.createServer(function (req, res) {
     if (key !== secret) return json(res, 403, { error: 'bad key' });
 
     const id = String(q.get('id') || '');
-    const add = Math.max(0, Math.min(150, parseInt(q.get('boost'), 10) || 0));
+    const add = Math.max(0, Math.min(500, parseInt(q.get('boost'), 10) || 0));
     if (!id || !add) return json(res, 400, { error: 'need id and boost' });
 
     const players = readPlayers();
